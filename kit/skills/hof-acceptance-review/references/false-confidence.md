@@ -38,7 +38,8 @@ browser submission against the real API before accepting the form.
    prove that the component passed the values through.
 3. Assert the real API's expected result and the user's visible success condition. For password sign-in,
    require success from `signIn` and arrival at a protected screen. HTTP 200 alone can carry GraphQL errors.
-   For cookie-based sign-in, also run the same-origin and reload check in `/hof-cookie-authentication`.
+   For password sign-in with cookies, apply the same-origin assertion in `/hof-cookie-authentication`
+   to this submission and proceed to reload in the same browser context.
 
 Compare sensitive values in memory and keep only the assertion results. Redact credentials, tokens, and
 cookie values from any retained request or response evidence, including traces and screenshots. If the real

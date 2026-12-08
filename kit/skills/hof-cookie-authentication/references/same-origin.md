@@ -55,13 +55,15 @@ TLS is required whenever the cookie is `Secure` — over plain HTTP the browser 
 
 ## Browser acceptance
 
-Check the relative endpoint and its proxy together. Run the real-component form submission check in
-`/hof-acceptance-review` against the real backend from a fresh browser context with a seeded test account.
+Check the relative endpoint and its proxy together in a fresh browser context against the real backend.
+This procedure covers the password and cookie flow. For an OIDC flow, follow `/hof-oidc-sign-in` to
+establish the session, then start at the reload step to check any shared cookie renewal flow.
 
-1. Submit the real sign-in form and wait for the protected route to show authenticated content. Compare
-   the browser-observed `signIn` request URL with the app origin. The scheme, host, and port must match,
-   including after any redirect. A proxy target in the config does not prove where the browser sent the
-   request.
+1. Start observing requests before submitting the real sign-in form with a seeded local account. On
+   dispatch of `signIn`, compare the request URL with the app origin. The scheme, host, and port must
+   match, including after any redirect. Assert the origin before waiting for the protected view, then
+   verify successful sign-in and authenticated content. Use that same submission for the form check in
+   `/hof-acceptance-review`; do not submit twice.
 2. Reload the protected route in the same browser context so the in-memory access token is lost but the
    browser keeps the refresh cookie. Observe a successful `renewAccessToken` request to the app origin
    and confirm that the protected view loads authenticated data from a successful same-origin request.
@@ -72,6 +74,7 @@ Check the relative endpoint and its proxy together. Run the real-component form 
    leave the gate pending. A passing local run does not verify production routing or WebSocket traffic.
 
 Check the failure path in a disposable fixture by pointing directly to its own local backend on another
-port while leaving the proxy in place. The same check must fail. Restore the matching relative endpoint
-and require a pass. Leave protected environment files and the app's auth policy unchanged. Browser
-evidence supports the existing human acceptance decision. It does not grant approval.
+port while leaving the proxy in place. Require an origin mismatch on the browser-observed request attempt,
+including a preflight if it blocks `signIn`. A timeout on the protected view does not count. Restore the
+relative endpoint and require a pass. Leave protected environment files and the app's auth policy unchanged.
+Browser evidence supports the existing human acceptance decision. It does not grant approval.
