@@ -24,13 +24,14 @@ describe('GraphQL generator CLI', () => {
     const launcherPath = 'app/graphql/client/queries/note/NoteQueryGraphqlLauncher.js'
 
     beforeAll(() => {
-      fs.writeFileSync(path.join(rootPath, 'package.json'), '{"type":"module"}')
+      fs.writeFileSync(path.join(rootPath, 'package.json'), '{"type":"commonjs"}')
       fs.cpSync(
         new URL('../../../kit/skills/hof-graphql/references/', import.meta.url),
         referencesPath,
         { recursive: true }
       )
       fs.mkdirSync(path.join(frontendPath, 'node_modules'), { recursive: true })
+      fs.writeFileSync(path.join(frontendPath, 'package.json'), '{"type":"module"}')
       fs.symlinkSync(
         fileURLToPath(new URL('../../../node_modules/graphql', import.meta.url)),
         path.join(frontendPath, 'node_modules/graphql'),
