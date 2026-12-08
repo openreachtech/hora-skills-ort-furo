@@ -3,7 +3,7 @@ name: hof-cookie-authentication
 description: "Password sign-in with an in-memory access token and an HttpOnly refresh cookie in a Furo/Nuxt app: the session layer, the auth GraphQL clients, and same-origin serving. Use when adding cookie auth to a Furo app. Boundary: an OIDC or SSO sign-in ends in this session through the frontend OIDC sign-in convention; the base GraphQL client classes stay in the boilerplate; the backend token schema and resolvers are the backend cookie-authentication convention."
 metadata:
   author: OpenReachTech
-  version: "2026.10.21"
+  version: "2026.12.08"
 ---
 
 # Cookie Authentication (Frontend)
@@ -23,7 +23,7 @@ This is application code built on top of the boilerplate's generic `BaseAppGraph
 | Topic | Description | Reference |
 | --- | --- | --- |
 | Session state | The `useSessionStore` Nuxt store and the `SessionStoreClerk` gate — the in-memory access token, with the store injected into plain classes | [session-state](references/session-state.md) |
-| Renew | `SessionRenewer` — renew the access token from the cookie, deduplicating concurrent refreshes | [renew](references/renew.md) |
+| Renew | `SessionRenewer` — renew the access token from the cookie, deduplicating concurrent refreshes inside a tab and renewing one tab at a time under a `navigator.locks` lock | [renew](references/renew.md) |
 | Request healing | `SessionRequestRunner` + `SessionRequestAuthorizer` + `useAppGraphqlClient` — attach the token, renew and retry on `Unauthenticated`, revoke on `RefreshTokenReused` | [request-healing](references/request-healing.md) |
 | Route gateway | `SessionGatekeeper` + the global gateway middleware — ensure a session on guarded navigation | [gateway](references/gateway.md) |
 | Sign-out | `SessionRevoker` + the `signOut` client + the sign-out UI trigger — revoke server-side, then drop the token | [sign-out](references/sign-out.md) |
