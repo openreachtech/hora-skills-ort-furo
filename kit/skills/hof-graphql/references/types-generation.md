@@ -2,7 +2,7 @@
 
 Prefer regenerating `types/graphql-schema.d.ts` from the backend GraphQL schema rather than editing it by hand. The generator ships next to this skill as `generate-graphql-types.js` and reads the backend `.graphql` schema files, so the developer must clone the backend repo locally first. The schema lives under `server/graphql/schemas/` in the backend repo.
 
-Run it from the Frontend project root with Node (the project is ESM and has `graphql` installed):
+Run this command from the ESM frontend workspace that has `graphql` installed. If the skill lives at the monorepo root, adjust the script path but run the command from the frontend workspace. The generator resolves `graphql` from that workspace, and relative paths still start there.
 
 ```bash
 node .claude/skills/hof-graphql/references/generate-graphql-types.js \
