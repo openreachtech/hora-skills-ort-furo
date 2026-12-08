@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { parse, Kind } from 'graphql'
+import loadWorkspaceGraphql from './load-workspace-graphql.js'
 
 const DEFAULT_OUTPUT_PATH = 'types/graphql-schema.d.ts'
 const ROOT_TYPE_NAMES = new Set([
@@ -27,10 +27,12 @@ const CUSTOM_SCALAR_MAP = new Map([
   ['DateOnly', { type: 'string', comment: 'YYYY-MM-DD' }],
 ])
 
-main()
+const args = parseArguments(process.argv.slice(2))
+const { parse, Kind } = loadWorkspaceGraphql()
 
-function main () {
-  const { inputPaths, outputPath } = parseArguments(process.argv.slice(2))
+main(args)
+
+function main ({ inputPaths, outputPath }) {
   const schemaFilePaths = collectSchemaFilePaths(inputPaths)
   const definitions = collectDefinitions(schemaFilePaths)
   const outputContent = renderTypeFile(definitions)

@@ -1,0 +1,7 @@
+type Query {
+  note: Note!
+}
+
+type Note {
+  title: String!
+}
