@@ -1,6 +1,6 @@
 ---
 name: hof-cookie-authentication
-description: "Password sign-in with an in-memory access token and an HttpOnly refresh cookie in a Furo/Nuxt app: the session layer, the auth GraphQL clients, and same-origin serving. Use when adding cookie auth to a Furo app. Boundary: an OIDC or SSO sign-in ends in this session through the frontend OIDC sign-in convention; the base GraphQL client classes stay in the boilerplate; the backend token schema and resolvers are the backend cookie-authentication convention."
+description: "Password sign-in with an in-memory access token and an HttpOnly refresh cookie in a Furo/Nuxt app. Use when adding cookie auth, configuring same-origin serving, or verifying the browser session. Boundary: OIDC and SSO end in this session through the frontend OIDC sign-in convention; the base GraphQL client classes stay in the boilerplate; the backend token schema and resolvers are the backend cookie-authentication convention."
 metadata:
   author: OpenReachTech
   version: "2026.12.08"
@@ -29,4 +29,4 @@ This is application code built on top of the boilerplate's generic `BaseAppGraph
 | Sign-out | `SessionRevoker` + the `signOut` client + the sign-out UI trigger — revoke server-side, then drop the token | [sign-out](references/sign-out.md) |
 | Auth GraphQL clients | The `signIn` / `renewAccessToken` / `signOut` Launcher/Payload/Capsule trios on the base classes | [auth-clients](references/auth-clients.md) |
 | Error codes | `app/constants-error.js` plus the capsule `isUnauthenticated()` / `isRefreshTokenReused()` checks | [error-codes](references/error-codes.md) |
-| Same-origin | Relative `.furo-env` endpoints, the vite dev proxy, and the production reverse proxy (nginx sample) | [same-origin](references/same-origin.md) |
+| Same-origin | Relative endpoints, development and production proxies, and the browser session check | [same-origin](references/same-origin.md) |
