@@ -2,7 +2,7 @@
 
 ## Pattern 1 — Auth gateway (`001.gateway.global.js`)
 
-Uses `AccessTokenClerk.create().existsToken()` and `customerStore` state to redirect. Maintains route lists (`PUBLIC_ROUTES`, `POST_LOGIN_PROHIBITED_ROUTES`) and constants (`SIGN_IN_PATH = '/login'`, `SETTINGS_PATH = '/settings'`) at module top. Normalizes paths with `withoutTrailingSlash` from `ufo`, and honors `FuroMeta.create({ routeTo: to }) .skipFilter` to bypass auth. The login redirect preserves the target.
+Uses `AccessTokenClerk.create().existsToken()` and `customerStore` state to redirect. Maintains route lists (`PUBLIC_ROUTES`, `POST_LOGIN_PROHIBITED_ROUTES`) and constants (`SIGN_IN_PATH = '/sign-in'`, the boilerplate's path, `SETTINGS_PATH = '/settings'`) at module top. Normalizes paths with `withoutTrailingSlash` from `ufo`, and honors `FuroMeta.create({ routeTo: to }) .skipFilter` to bypass auth. The sign-in redirect preserves the target. Under cookie authentication, the gateway of [[hof-cookie-authentication]] replaces the token check.
 
 ```js
 export default defineNuxtRouteMiddleware(async (to, from) => {
