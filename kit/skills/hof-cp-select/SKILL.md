@@ -195,7 +195,7 @@ From 1.5.0, send the list somewhere other than `body` through `portalParcel`:
 
 ```vue
 <FuroSelect
-  v-model:value="form.status"
+  v-model:value="context.formReactive.status"
   :parcel="{ options: context.statusOptions }"
   :portal-parcel="{ to: '#overlay-root' }"
 />
@@ -212,6 +212,8 @@ From 1.5.0, send the list somewhere other than `body` through `portalParcel`:
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
@@ -227,7 +229,7 @@ export default {
 
 <template>
   <FuroSelect
-    v-model:value="form.status"
+    v-model:value="context.formReactive.status"
     :parcel="{
       options: context.statusOptions,
       placeholder: 'Select status',
@@ -254,7 +256,7 @@ export default {
 
 <template>
   <FuroAutocompleteField
-    v-model:value="form.assignee"
+    v-model:value="context.formReactive.assignee"
     :parcel="{
       options: context.assigneeOptions,
       loading: context.isSearchingAssignees,

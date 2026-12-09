@@ -101,6 +101,8 @@ this skill was written.
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 Single region with `FuroCollapsible`:
 
 ```vue
@@ -118,7 +120,7 @@ export default {
 
 <template>
   <FuroCollapsible
-    v-model:value="isDetailOpen"
+    v-model:value="context.isDetailOpen"
     :parcel="{ disabled: context.isCollapsibleDisabled() }"
   >
     <template #trigger="{ open }">
@@ -149,7 +151,7 @@ export default {
 
 <template>
   <FuroAccordion
-    v-model:value="openSectionKeys"
+    v-model:value="context.openSectionKeys"
     :parcel="{
       options: context.faqOptions,
       selectionMode: 'multiple',

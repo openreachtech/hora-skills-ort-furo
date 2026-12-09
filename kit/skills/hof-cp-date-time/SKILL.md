@@ -171,6 +171,8 @@ with an `aria-label` where it lands, or with visible text beside them.
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
@@ -190,20 +192,20 @@ export default {
 
 <template>
   <FuroDatePicker
-    v-model:value="form.dueDate"
+    v-model:value="context.formReactive.dueDate"
     :parcel="{ invalid: context.hasDueDateError(), minValue: context.todayIsoDate }"
     placeholder="Select due date"
     @commit-value="context.onCommitDueDate({ payload: $event })"
   />
 
   <FuroTimeField
-    v-model:value="form.startTime"
+    v-model:value="context.formReactive.startTime"
     :parcel="{ invalid: context.hasStartTimeError(), granularity: 'minute' }"
     placeholder="Select start time"
   />
 
   <FuroDateTimePicker
-    v-model:value="form.scheduledAt"
+    v-model:value="context.formReactive.scheduledAt"
     :parcel="{ invalid: context.hasScheduledAtError() }"
     placeholder="Select date and time"
   />
@@ -221,7 +223,7 @@ With a label/hint/error wrapper:
     }"
   >
     <FuroDatePicker
-      v-model:value="form.dueDate"
+      v-model:value="context.formReactive.dueDate"
       :parcel="{ invalid: context.hasDueDateError() }"
     />
   </FuroControlBlock>

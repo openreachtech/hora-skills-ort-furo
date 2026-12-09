@@ -72,7 +72,7 @@ the error announced again when focus returns to the field:
   <template #default="{ errorId }">
     <FuroTextField
       id="email"
-      v-model:value="form.email"
+      v-model:value="context.formReactive.email"
       :aria-describedby="errorId"
     />
   </template>
@@ -102,6 +102,8 @@ no `controlId`. Before 2.1.0 those attributes are dropped and reach no element.
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
@@ -128,7 +130,7 @@ export default {
   >
     <FuroTextField
       id="full-name"
-      v-model:value="form.fullName"
+      v-model:value="context.formReactive.fullName"
       :parcel="{ invalid: context.hasFullNameError() }"
     />
   </FuroControlBlock>
@@ -148,7 +150,7 @@ Horizontal orientation:
   >
     <FuroCheckbox
       id="newsletter-toggle"
-      v-model:value="form.subscribed"
+      v-model:value="context.formReactive.subscribed"
     />
   </FuroControlBlock>
 </template>

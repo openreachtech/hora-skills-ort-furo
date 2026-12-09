@@ -23,7 +23,7 @@ fetchCustomerProfileOnMounted () {
 }
 ```
 
-The composable exposes `invokeRequestOnMounted` / `invokeRequestOnEvent` / `invokeRequestWithFormValueHash` and the reactive `capsuleRef`. Hooks are typed `GraphqlType.LauncherHooks<Payload, Capsule>` with `beforeRequest`/`afterRequest`. See [[fetcher-operation]] and [[mutation-operation]] for the full flow.
+The composable exposes `invokeRequestOnMounted` / `invokeRequestOnEvent` / `invokeRequestWithFormValueHash` and the reactive `capsuleRef`. Hooks are typed `GraphqlType.LauncherHooks<Payload, Capsule>` with `beforeRequest`/`afterRequest`. [[hof-furo-context-patterns]] covers how the Fetcher and the SubmitterContext are built and injected.
 
 ## Several calls to one operation at once
 
@@ -74,4 +74,4 @@ launchTicketRequest ({
 
 Keep the resulting capsules in a ref the Context owns, as `capsuleRef` would have held a single one.
 
-The launcher route skips `useAppGraphqlClient`, and with it the `afterRequest` hook that wrapper injects for an unauthenticated capsule. Put the same handling into the hooks passed to `launchRequest()`.
+The launcher route skips `useAppGraphqlClient`, and with it whatever that wrapper adds to every request, such as the session renewal of [[hof-cookie-authentication]]. Run the request through the same handling yourself.

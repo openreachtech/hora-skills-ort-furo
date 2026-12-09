@@ -156,6 +156,8 @@ library's two border tiers. If your app pinned a lighter edge, override
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
@@ -173,14 +175,14 @@ export default {
 
 <template>
   <FuroEmailField
-    v-model:value="form.email"
+    v-model:value="context.formReactive.email"
     :parcel="{ invalid: context.hasEmailError() }"
     placeholder="you@example.com"
     @commit-value="context.onCommitEmail({ payload: $event })"
   />
 
   <FuroPasswordField
-    v-model:value="form.password"
+    v-model:value="context.formReactive.password"
     :parcel="{ invalid: context.hasPasswordError() }"
     placeholder="Password"
     @commit-value="context.onCommitPassword({ payload: $event })"
@@ -207,7 +209,7 @@ export default {
 
 <template>
   <FuroNumberField
-    v-model:value="form.quantity"
+    v-model:value="context.formReactive.quantity"
     :parcel="{ min: 1, max: 99, step: 1 }"
   />
 
