@@ -29,7 +29,7 @@ extractResolvedErrorMessage () {
 }
 
 isUnauthenticated () {
-  return this.getErrorMessage() === ERROR_CODE_HASH.Unauthenticated
+  return this.getErrorMessage() === ERROR_CODE_HASH.Unauthenticated102X000001
 }
 ```
 
