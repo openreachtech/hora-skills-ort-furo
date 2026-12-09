@@ -55,6 +55,8 @@ library's two border tiers. If your app pinned a lighter edge, override
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
