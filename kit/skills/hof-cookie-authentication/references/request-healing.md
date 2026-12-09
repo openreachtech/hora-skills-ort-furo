@@ -71,7 +71,7 @@ The retry is a second call of the same thunk, so it is bounded to one — the ru
 
 ## The composable
 
-`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient(Launcher)`, and routes each `invokeRequest*` through the runner, attaching the token inside the thunk:
+`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each `invokeRequest*` through the runner, attaching the token inside the thunk:
 
 ```js
 const launchRequest = async () => {
