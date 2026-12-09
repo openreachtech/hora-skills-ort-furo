@@ -25,7 +25,7 @@ mutation. Each operation is a **Launcher / Payload / Capsule trio** built on Fur
 | Schema file & referencing | The ambient `types/graphql-schema.d.ts` (`export {}` + `declare global namespace schema.graphql`) and how app code references types via `schema.graphql.*` without imports | [types-schema-file](references/types-schema-file.md) |
 | Naming | Entity/`*Input`/`*Result` naming and scalar aliases mirroring the backend Renchan SDL | [types-naming](references/types-naming.md) |
 | Generating types | Regenerating the `.d.ts` from the backend schema, output path, scalar mapping, and no-`--force` behavior | [types-generation](references/types-generation.md) |
-| Types generator script | The Node script that reads backend `.graphql` files and emits the ambient `.d.ts` | [generate-graphql-types.js](references/generate-graphql-types.js) |
+| Types generator script | The Node script that reads `.graphql` files (a backend clone or one SDL file) and emits the ambient `.d.ts` | [generate-graphql-types.js](references/generate-graphql-types.js) |
 
 ## Operations
 
@@ -35,4 +35,4 @@ mutation. Each operation is a **Launcher / Payload / Capsule trio** built on Fur
 | Base classes | What `BaseAppGraphql*` give you, access-token header injection and runtime `graphqlConfig`, and the capsule the app adds its error checks to | [operations-base-classes](references/operations-base-classes.md) |
 | Consuming | Creating the client in `setup`, `graphqlClientHash`, `invokeRequest*` variants, `capsuleRef`, launcher hooks, several calls to one operation at once | [operations-consuming](references/operations-consuming.md) |
 | Generating the trio | Running the generator against the backend schema, `--out`/`--target`/`--depth` flags, the no-`--force` rule | [operations-generation](references/operations-generation.md) |
-| Trio generator script | The generator itself — reads backend `.graphql` schemas and emits query/mutation trios | [generate-graphql-clients.js](references/generate-graphql-clients.js) |
+| Trio generator script | The generator itself — reads `.graphql` schemas (a backend clone or one SDL file) and emits query/mutation trios | [generate-graphql-clients.js](references/generate-graphql-clients.js) |

@@ -1,12 +1,20 @@
 # Generating the trio (`generate-graphql-clients.js`)
 
-Prefer generating the Launcher/Payload/Capsule trio from the backend GraphQL schema rather than hand-writing it. The generator ships next to this skill as `generate-graphql-clients.js` and reads the backend `.graphql` schema files, so the developer must clone the backend repo locally first. The schema lives under `server/graphql/schemas/` in the backend repo.
+Prefer generating the Launcher/Payload/Capsule trio from the backend GraphQL schema rather than hand-writing it. The generator ships next to this skill as `generate-graphql-clients.js` and reads `.graphql` schema files. The schema lives under `server/graphql/schemas/` in the backend repo, so the usual input is a local clone of it. A clone is not required: the generator takes any `.graphql` file or folder, so one SDL file holding the whole schema works as well. The generator reads `type` definitions only and skips `extend type`, so the file has to declare each type, `Query` and `Mutation` included, in one definition.
 
 Run this command from the ESM frontend workspace that has `graphql` installed. If the skill lives at the monorepo root, adjust the script path but run the command from the frontend workspace. The generator resolves `graphql` from that workspace, and relative paths still start there.
 
 ```bash
 node .claude/skills/hof-graphql/references/generate-graphql-clients.js \
   <backend-repo>/server/graphql/schemas \
+  --out app/graphql/client
+```
+
+From one SDL file instead of a clone:
+
+```bash
+node .claude/skills/hof-graphql/references/generate-graphql-clients.js \
+  schema.graphql \
   --out app/graphql/client
 ```
 
