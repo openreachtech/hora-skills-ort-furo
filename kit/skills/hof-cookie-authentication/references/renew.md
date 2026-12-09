@@ -53,7 +53,9 @@ get settledSequence () {
 
 reuseSettledRenewal ({ settledRenewal }) {
   return {
-    accessToken: this.sessionClerk.retrieveToken(),
+    accessToken: settledRenewal.failure
+      ? null
+      : this.sessionClerk.retrieveToken(),
     failure: settledRenewal.failure,
     errorCode: settledRenewal.errorCode,
   }
