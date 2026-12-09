@@ -7,9 +7,8 @@ import {
 import vm from 'node:vm'
 
 /*
- * The session classes of /hof-cookie-authentication are taught as method blocks.
- * This assembles those blocks into classes and runs them against fakes, so an
- * example that misbehaves fails here instead of in the app an agent builds from it.
+ * Assemble the session method blocks of /hof-cookie-authentication into classes
+ * and run them against fakes, so a misbehaving example fails here.
  */
 const referencesPath = '../../../kit/skills/hof-cookie-authentication/references/'
 
@@ -282,6 +281,31 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
         .toHaveLength(1)
       expect(lateCapsule.getErrorMessage())
         .toBe('conflict-code')
+    })
+
+    test('hands a request sent before it settled no token alongside the failure', async () => {
+      const {
+        sessionRenewer,
+      } = buildFixture({
+        heldToken: 'held-token',
+        renewCapsules: [
+          FakeCapsule.asError({
+            code: 'conflict-code',
+          }),
+        ],
+      })
+
+      await sessionRenewer.renewSession()
+      const renewal = await sessionRenewer.renewSession({
+        sentAtSequence: 0,
+      })
+
+      expect(renewal)
+        .toEqual({
+          accessToken: null,
+          failure: 'unavailable',
+          errorCode: 'conflict-code',
+        })
     })
   })
 })
