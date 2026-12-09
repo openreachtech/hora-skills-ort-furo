@@ -10,7 +10,7 @@ metadata:
 
 Furo apps keep Vue components thin and move all logic into **Context classes**. Use this skill when writing or reviewing any `*Context.js`.
 
-> It is the architectural foundation shared by [[hof-nuxt]], [[hof-nuxt]], [[hof-nuxt]], [[fetcher-operation]], and [[mutation-operation]].
+> It is the architectural foundation shared by [[hof-nuxt]] (pages, components and layouts) and [[hof-graphql]] (Fetchers and SubmitterContexts).
 
 ## Core
 

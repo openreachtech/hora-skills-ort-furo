@@ -11,7 +11,7 @@ Consume via `const { $furo } = useNuxtApp()` in `setup`, then inject into a Cont
 
 ## `000.furo.js` — the wiring hub
 
-- Mutates singleton config objects (`graphqlConfig`, `renchanRestfulApiConfig`) from `useRuntimeConfig().public.*` — see [[hof-graphql]] and [[restful-api]].
+- Mutates singleton config objects (`graphqlConfig`, `renchanRestfulApiConfig`) from `useRuntimeConfig().public.*` — see [[hof-graphql]] and [[hof-restful]].
 - Builds a `FuroGraphqlShare` (via `useSubscriptionConnector`).
 - Creates `reactive({ showsSidebar: false })` as `sharedInterfaceStateReactive` and calls `AppShare.create({ graphqlShare, sharedInterfaceStateReactive })`.
 

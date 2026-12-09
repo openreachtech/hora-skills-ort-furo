@@ -4,7 +4,7 @@
 
 Resolution happens in one place on the capsule. `isUnauthenticated()` compares the code directly against the `Unauthenticated` entry. Always resolve via the capsule method — never hand-map codes in a context. See [[hof-graphql]].
 
-The resolver's shape depends on how the app stores messages (see [[dictionaries]]): a **static-string** app resolves the code straight to final text; a **locale-path** app resolves it to an i18n key that the surfacing layer renders. An app uses one or the other.
+The resolver's shape depends on how the app stores messages (see [dictionaries](dictionaries.md)): a **static-string** app resolves the code straight to final text; a **locale-path** app resolves it to an i18n key that the surfacing layer renders. An app uses one or the other.
 
 ### Static messages — `extractResolvedErrorMessage()`
 
@@ -101,4 +101,4 @@ afterRequest: async capsule => {
 
 The locale variant needs `const { t } = useI18n()` in `setup` (and `this.t` wired into the context); the static variant needs neither.
 
-The template binds the hash the same way in both versions (`:error-message-hash="context.errorMessageHashReactive"`). Parallel `successMessageHashReactive` (success text) and `statusReactive` (loading flags like `isInvokingUpdateEmail`) follow the same shape — see [[mutation-operation]] and [[fetcher-operation]].
+The template binds the hash the same way in both versions (`:error-message-hash="context.errorMessageHashReactive"`). Parallel `successMessageHashReactive` (success text) and `statusReactive` (loading flags like `isInvokingUpdateEmail`) follow the same shape — see [[hof-nuxt]] for the page `setup` that creates them.

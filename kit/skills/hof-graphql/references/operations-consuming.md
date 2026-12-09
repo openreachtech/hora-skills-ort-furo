@@ -23,7 +23,7 @@ fetchCustomerProfileOnMounted () {
 }
 ```
 
-The composable exposes `invokeRequestOnMounted` / `invokeRequestOnEvent` / `invokeRequestWithFormValueHash` and the reactive `capsuleRef`. Hooks are typed `GraphqlType.LauncherHooks<Payload, Capsule>` with `beforeRequest`/`afterRequest`. See [[fetcher-operation]] and [[mutation-operation]] for the full flow.
+The composable exposes `invokeRequestOnMounted` / `invokeRequestOnEvent` / `invokeRequestWithFormValueHash` and the reactive `capsuleRef`. Hooks are typed `GraphqlType.LauncherHooks<Payload, Capsule>` with `beforeRequest`/`afterRequest`. [[hof-furo-context-patterns]] covers how the Fetcher and the SubmitterContext are built and injected.
 
 ## Several calls to one operation at once
 

@@ -13,8 +13,8 @@ describe entity/input/result shapes, and the **operations** (`app/graphql/client
 Use this skill when adding/updating generated GraphQL types, referencing an entity/input/result type in a
 Payload/Capsule, store ([[hof-nuxt]]), or component prop ([[hof-nuxt]]), or when adding or editing a GraphQL query or
 mutation. Each operation is a **Launcher / Payload / Capsule trio** built on Furo base classes, consumed via
-`useAppGraphqlClient` ([[hof-nuxt]]) and driven from a Fetcher ([[fetcher-operation]]) or SubmitterContext
-([[mutation-operation]]).
+`useAppGraphqlClient` ([[hof-nuxt]]) and driven from a Fetcher or a SubmitterContext
+([consuming](references/operations-consuming.md), [[hof-furo-context-patterns]]).
 
 > Schema types are real TypeScript declarations under `namespace schema.graphql`, not JSDoc typedefs — see [[hof-nuxt]] for the other ambient `.d.ts` files.
 
