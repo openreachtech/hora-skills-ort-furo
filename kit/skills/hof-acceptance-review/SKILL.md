@@ -1,6 +1,6 @@
 ---
 name: hof-acceptance-review
-description: "Post-implementation acceptance review of a whole application: whether every operation the backend exposes is reachable from the UI, whether CRUD per entity is complete, whether affordances actually do something, whether failures and waits are told truthfully, and whether baseline usability is present. Use after implementing a feature and before calling it done, or as a full sweep before a milestone. Requires a working local E2E environment, which a separate convention builds."
+description: "Post-implementation acceptance review of a Furo application, covering reachable operations, complete flows in a browser against the real API, honest failure and wait states, and baseline usability. Use after implementing a feature or for a full sweep before a milestone. Requires a working local E2E environment, which a separate convention builds."
 ---
 # Acceptance Review
 
@@ -138,6 +138,10 @@ For each screen in scope:
    permission. Judge what the screen says against `references/failure-honesty.md`.
 4. **Record the API responses** the flows produce. They are the input to the fixture-fidelity check, and the
    only honest source for a test fixture's shape.
+
+For a Furo form in scope, run the [real-component form submission check](references/false-confidence.md#real-component-form-submission)
+against the real API before closing Gate 4. A stub can still serve presentation checks.
+Redact credentials, tokens, and cookie values from all evidence retained for these flows.
 
 **Where the project maintains an end-to-end test specification, that specification is what this phase
 executes**, and the report states coverage against it: which scenarios ran, which passed, which were not

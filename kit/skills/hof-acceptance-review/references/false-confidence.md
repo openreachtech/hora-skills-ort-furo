@@ -23,6 +23,32 @@ Read this before treating any existing signal as a pass — including one this s
 after running it, claim no more than that. Anything else goes under "couldn't verify", which is a normal and
 expected section of a healthy report — not an admission of laziness.
 
+## Real-component form submission
+
+A Furo form can look correct and pass tests with component doubles while its real control sends an empty
+value. A permissive stub can accept that request. Keep both checks for what they cover, and require one
+browser submission against the real API before accepting the form.
+
+1. Use the running app with its installed Furo components and an isolated local instance of the actual
+   backend. Confirm the backend runs the real handler for the operation under test. Do not replace the
+   control, intercept the request with a canned response, or use the stub launch target for this check.
+2. Enter known, non-empty fixture values through the rendered controls and submit using the visible form.
+   Observe the request triggered by that submission and assert that its operation and submitted values
+   match what was entered. Checking the input on screen or calling the submit handler directly does not
+   prove that the component passed the values through.
+3. Assert the real API's expected result and the user's visible success condition. For password sign-in,
+   require success from `signIn` and arrival at a protected screen. HTTP 200 alone can carry GraphQL errors.
+   For password sign-in with cookies, apply the same-origin assertion in `/hof-cookie-authentication`
+   to this submission and proceed to reload in the same browser context.
+
+Compare sensitive values in memory and keep only the assertion results. Redact credentials, tokens, and
+cookie values from any retained request or response evidence, including traces and screenshots. If the real
+components or backend are unavailable, report the check as not run and leave acceptance pending.
+
+To verify that the check catches a broken binding, disconnect one required input in a disposable fixture.
+The browser check must fail even if the component-double tests still pass. Restore the binding in the
+fixture and require the same check to pass. Do not make this change in the application under review.
+
 ## Fixture fidelity
 
 The hardest of these to catch, because the test is green and the code is wrong.
