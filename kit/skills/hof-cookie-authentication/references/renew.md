@@ -72,7 +72,7 @@ async renewAcrossTabs () {
 - **`null` is a supported case.** The lock is taken in the browser only, and `navigator.locks` exists there only in a secure context. On the server, or in an insecure context, the renewal goes out at once, as it did before the lock.
 - **The lock is held for one request and nothing else.** Nothing is awaited inside it but `renewToken()`, so each tab holds it for one round-trip, and a tab waits one round-trip for every tab queued ahead of it. A request that never answers holds the queue only until its timeout aborts it, as the section on a stalled renewal below shows.
 
-The network call sends the refresh cookie with `credentials: 'include'`, then stores the new token through the clerk ([session-state](./session-state.md)). The renew launcher is **injected** (defaults to the renewAccessToken client — [auth-clients](./auth-clients.md)), never a hard import — a session class importing a launcher that extends the app base launcher would form an ES-module cycle.
+The network call sends the refresh cookie with `credentials: 'include'`, then stores the new token through the clerk ([session-state](./session-state.md)). The renew launcher class is **injected** as `renewLauncherFactory` (defaults to the renewAccessToken client, [auth-clients](./auth-clients.md)), never a hard import — a session class importing a launcher that extends the app base launcher would form an ES-module cycle.
 
 ```js
 buildRenewPayload () {

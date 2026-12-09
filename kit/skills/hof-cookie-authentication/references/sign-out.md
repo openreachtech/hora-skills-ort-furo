@@ -9,7 +9,7 @@ async revokeSession () {
 }
 
 buildSignOutPayload () {
-  return this.launcherFactory.createPayload({
+  return this.signOutLauncherFactory.createPayload({
     variables: {},
     options: {
       credentials: 'include', // send the refresh cookie so the server can revoke it
@@ -18,7 +18,7 @@ buildSignOutPayload () {
 }
 ```
 
-The signOut launcher is injected (defaults to the signOut client — [auth-clients](./auth-clients.md)).
+The signOut launcher class is injected as `signOutLauncherFactory` (defaults to the signOut client, [auth-clients](./auth-clients.md)), the same way and for the same reason as the renew launcher ([renew](./renew.md)). Its static `createPayload()` builds the payload, and its `create()` builds the launcher.
 
 ## UI trigger
 
