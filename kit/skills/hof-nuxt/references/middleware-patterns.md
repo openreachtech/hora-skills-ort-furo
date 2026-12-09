@@ -39,7 +39,12 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     return goNextAsIs()
   }
 
-  return navigateTo(`${SIGN_IN_PATH}?redirect=${to.fullPath}`)
+  return navigateTo({
+    path: SIGN_IN_PATH,
+    query: {
+      redirect: to.fullPath, // encoded whole, its own query and hash included
+    },
+  })
 })
 ```
 
