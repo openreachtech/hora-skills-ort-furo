@@ -112,7 +112,7 @@ export default {
 
 <template>
   <FuroCheckbox
-    v-model:value="form.agreedToTerms"
+    v-model:value="context.formReactive.agreedToTerms"
     :parcel="{ invalid: context.hasAgreementError(), required: true }"
   />
 </template>
@@ -135,7 +135,7 @@ export default {
 
 <template>
   <FuroToggle
-    v-model:value="isBoldActive"
+    v-model:value="context.isBoldActive"
     :parcel="{ variant: 'outline', size: 'sm' }"
     @change-value="context.onToggleBold({ payload: $event })"
   >

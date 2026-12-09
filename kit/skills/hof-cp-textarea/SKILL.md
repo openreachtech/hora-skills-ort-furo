@@ -70,7 +70,7 @@ export default {
 
 <template>
   <FuroTextarea
-    v-model:value="form.description"
+    v-model:value="context.formReactive.description"
     :parcel="{ invalid: context.hasDescriptionError() }"
     placeholder="Describe the issue"
     rows="4"
@@ -90,7 +90,7 @@ With a label/hint/error wrapper:
     }"
   >
     <FuroTextarea
-      v-model:value="form.description"
+      v-model:value="context.formReactive.description"
       :parcel="{ invalid: context.hasDescriptionError() }"
       placeholder="Describe the issue"
     />

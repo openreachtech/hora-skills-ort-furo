@@ -99,7 +99,7 @@ export default {
 <template>
   <FuroEditableField
     :parcel="{
-      value: form.nickname,
+      value: context.formReactive.nickname,
       invalid: context.hasNicknameError(),
       showActions: true,
       showUndoChange: true,
@@ -115,7 +115,7 @@ With a custom `#editor` slot for a non-text control:
 ```vue
 <template>
   <FuroEditableField
-    :parcel="{ value: form.status, showActions: true }"
+    :parcel="{ value: context.formReactive.status, showActions: true }"
     @commit-value="context.onCommitStatus({ payload: $event })"
   >
     <template #editor="{ draftValue, updateDraftValue }">

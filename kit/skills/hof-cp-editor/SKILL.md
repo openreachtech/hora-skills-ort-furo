@@ -95,7 +95,7 @@ export default {
 
 <template>
   <FuroEditor
-    v-model:value="form.bodyHtml"
+    v-model:value="context.formReactive.bodyHtml"
     :parcel="{
       placeholder: 'Write a reply...',
       mention: { searchMentions: context.searchMentionCandidates },
@@ -111,8 +111,8 @@ With attachments and a footer submit row:
 ```vue
 <template>
   <FuroEditor
-    v-model:value="form.bodyHtml"
-    v-model:attachedFiles="form.attachedFiles"
+    v-model:value="context.formReactive.bodyHtml"
+    v-model:attachedFiles="context.formReactive.attachedFiles"
     :parcel="{ placeholder: 'Write a comment...' }"
   >
     <template #footer>

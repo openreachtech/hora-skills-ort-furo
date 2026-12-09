@@ -72,7 +72,7 @@ the error announced again when focus returns to the field:
   <template #default="{ errorId }">
     <FuroTextField
       id="email"
-      v-model:value="form.email"
+      v-model:value="context.formReactive.email"
       :aria-describedby="errorId"
     />
   </template>
@@ -128,7 +128,7 @@ export default {
   >
     <FuroTextField
       id="full-name"
-      v-model:value="form.fullName"
+      v-model:value="context.formReactive.fullName"
       :parcel="{ invalid: context.hasFullNameError() }"
     />
   </FuroControlBlock>
@@ -148,7 +148,7 @@ Horizontal orientation:
   >
     <FuroCheckbox
       id="newsletter-toggle"
-      v-model:value="form.subscribed"
+      v-model:value="context.formReactive.subscribed"
     />
   </FuroControlBlock>
 </template>

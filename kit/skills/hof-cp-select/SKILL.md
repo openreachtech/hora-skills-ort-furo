@@ -195,7 +195,7 @@ From 1.5.0, send the list somewhere other than `body` through `portalParcel`:
 
 ```vue
 <FuroSelect
-  v-model:value="form.status"
+  v-model:value="context.formReactive.status"
   :parcel="{ options: context.statusOptions }"
   :portal-parcel="{ to: '#overlay-root' }"
 />
@@ -227,7 +227,7 @@ export default {
 
 <template>
   <FuroSelect
-    v-model:value="form.status"
+    v-model:value="context.formReactive.status"
     :parcel="{
       options: context.statusOptions,
       placeholder: 'Select status',
@@ -254,7 +254,7 @@ export default {
 
 <template>
   <FuroAutocompleteField
-    v-model:value="form.assignee"
+    v-model:value="context.formReactive.assignee"
     :parcel="{
       options: context.assigneeOptions,
       loading: context.isSearchingAssignees,

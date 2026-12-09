@@ -83,7 +83,7 @@ back, or it never moves:
 ```vue
 <FuroToggleGroup
   :parcel="{
-    value: form.textAlign,
+    value: context.formReactive.textAlign,
     options: context.textAlignOptions,
   }"
   @update:value="context.onUpdateTextAlign({ value: $event })"
@@ -144,7 +144,7 @@ export default {
 
 <template>
   <FuroToggleGroup
-    v-model:value="form.textAlign"
+    v-model:value="context.formReactive.textAlign"
     :parcel="{
       selectionMode: 'single',
       options: [
@@ -188,7 +188,7 @@ export default {
     <FuroSeparator :parcel="{ orientation: 'vertical', decorative: true }" />
 
     <FuroToggleGroup
-      v-model:value="form.textAlign"
+      v-model:value="context.formReactive.textAlign"
       :parcel="{
         selectionMode: 'single',
         options: context.textAlignOptions,

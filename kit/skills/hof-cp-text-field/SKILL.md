@@ -173,14 +173,14 @@ export default {
 
 <template>
   <FuroEmailField
-    v-model:value="form.email"
+    v-model:value="context.formReactive.email"
     :parcel="{ invalid: context.hasEmailError() }"
     placeholder="you@example.com"
     @commit-value="context.onCommitEmail({ payload: $event })"
   />
 
   <FuroPasswordField
-    v-model:value="form.password"
+    v-model:value="context.formReactive.password"
     :parcel="{ invalid: context.hasPasswordError() }"
     placeholder="Password"
     @commit-value="context.onCommitPassword({ payload: $event })"
@@ -207,7 +207,7 @@ export default {
 
 <template>
   <FuroNumberField
-    v-model:value="form.quantity"
+    v-model:value="context.formReactive.quantity"
     :parcel="{ min: 1, max: 99, step: 1 }"
   />
 

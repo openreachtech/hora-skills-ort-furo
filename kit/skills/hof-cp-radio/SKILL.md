@@ -117,9 +117,9 @@ export default {
 
 <template>
   <FuroRadio
-    v-model:value="form.plan"
+    v-model:value="context.formReactive.plan"
     :parcel="{
-      value: form.plan,
+      value: context.formReactive.plan,
       options: context.planOptions,
       invalid: context.hasPlanError(),
     }"
@@ -132,8 +132,8 @@ With a description beside each choice:
 ```vue
 <template>
   <FuroRadio
-    v-model:value="form.plan"
-    :parcel="{ value: form.plan, options: context.planOptions }"
+    v-model:value="context.formReactive.plan"
+    :parcel="{ value: context.formReactive.plan, options: context.planOptions }"
   >
     <template #option-label="{ option }">
       <span>{{ option.label }}</span>

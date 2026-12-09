@@ -118,7 +118,7 @@ export default {
 
 <template>
   <FuroCollapsible
-    v-model:value="isDetailOpen"
+    v-model:value="context.isDetailOpen"
     :parcel="{ disabled: context.isCollapsibleDisabled() }"
   >
     <template #trigger="{ open }">
@@ -149,7 +149,7 @@ export default {
 
 <template>
   <FuroAccordion
-    v-model:value="openSectionKeys"
+    v-model:value="context.openSectionKeys"
     :parcel="{
       options: context.faqOptions,
       selectionMode: 'multiple',
