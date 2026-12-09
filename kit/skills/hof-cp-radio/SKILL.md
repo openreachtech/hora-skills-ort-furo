@@ -102,6 +102,8 @@ re-theme every selection control at once. The circle's size lives in
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
@@ -117,9 +119,9 @@ export default {
 
 <template>
   <FuroRadio
-    v-model:value="form.plan"
+    v-model:value="context.formReactive.plan"
     :parcel="{
-      value: form.plan,
+      value: context.formReactive.plan,
       options: context.planOptions,
       invalid: context.hasPlanError(),
     }"
@@ -132,8 +134,8 @@ With a description beside each choice:
 ```vue
 <template>
   <FuroRadio
-    v-model:value="form.plan"
-    :parcel="{ value: form.plan, options: context.planOptions }"
+    v-model:value="context.formReactive.plan"
+    :parcel="{ value: context.formReactive.plan, options: context.planOptions }"
   >
     <template #option-label="{ option }">
       <span>{{ option.label }}</span>

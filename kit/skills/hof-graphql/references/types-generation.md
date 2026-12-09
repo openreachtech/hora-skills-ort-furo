@@ -1,12 +1,20 @@
 # Generation (`generate-graphql-types.js`)
 
-Prefer regenerating `types/graphql-schema.d.ts` from the backend GraphQL schema rather than editing it by hand. The generator ships next to this skill as `generate-graphql-types.js` and reads the backend `.graphql` schema files, so the developer must clone the backend repo locally first. The schema lives under `server/graphql/schemas/` in the backend repo.
+Prefer regenerating `types/graphql-schema.d.ts` from the backend GraphQL schema rather than editing it by hand. The generator ships next to this skill as `generate-graphql-types.js` and reads `.graphql` schema files. The schema lives under `server/graphql/schemas/` in the backend repo, so the usual input is a local clone of it. A clone is not required: the generator takes any `.graphql` file or folder, so one SDL file holding the whole schema works as well. The generator reads `type`, `input`, `enum` and `scalar` definitions and merges `type` blocks of one name, but skips `extend type`, so a field declared only in an `extend type` block is left out.
 
 Run this command from the ESM frontend workspace that has `graphql` installed. If the skill lives at the monorepo root, adjust the script path but run the command from the frontend workspace. The generator resolves `graphql` from that workspace, and relative paths still start there.
 
 ```bash
 node .claude/skills/hof-graphql/references/generate-graphql-types.js \
   <backend-repo>/server/graphql/schemas \
+  --out types/graphql-schema.d.ts
+```
+
+From one SDL file instead of a clone:
+
+```bash
+node .claude/skills/hof-graphql/references/generate-graphql-types.js \
+  schema.graphql \
   --out types/graphql-schema.d.ts
 ```
 

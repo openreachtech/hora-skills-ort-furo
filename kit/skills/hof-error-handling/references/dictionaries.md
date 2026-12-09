@@ -48,6 +48,29 @@ files, keyed by the same path:
 
 ---
 
+## Codes the capsule raises itself
+
+Some failures never reach the backend's error handling, so no backend code describes them. The furo capsule raises a code of its own for each (`BaseGraphqlCapsule` in `@openreachtech/furo`), and each needs an entry like any backend code:
+
+| Code | Raised when |
+| :-- | :-- |
+| `190.X000.001` | A GraphQL error carries no message |
+| `191.X000.001` | The variables fail the payload's own check |
+| `192.X000.001` | The request fails in the network |
+| `192.X000.002` | The response body is not JSON |
+| `192.X000.003` | The payload's timeout aborts the request (furo 2 and later) |
+| `192.X000.004` | The request is aborted (furo 2 and later) |
+
+**Point `192.X000.001`, `192.X000.002` and `192.X000.003` at one path that says the server could not be reached.** Behind the same-origin proxy ([[hof-cookie-authentication]]), a stopped backend never fails the browser's request: the proxy answers it with a `502` whose body is empty or an HTML page, and the capsule reports that as `192.X000.002`, not `192.X000.001`. A message written for `192.X000.002` alone, such as "the answer could not be read", is then what the user reads every time the backend is down. A request that a `beforeRequest` hook stops reports `192.X000.001` too, so an app whose hooks stop requests shows its own message for them.
+
+```js
+[ERROR_CODE_HASH.NetworkFailure192X000001]: 'errors.serverUnreachable',
+[ERROR_CODE_HASH.JsonParseFailure192X000002]: 'errors.serverUnreachable',
+[ERROR_CODE_HASH.Timeout192X000003]: 'errors.serverUnreachable',
+```
+
+---
+
 ## Conventions
 
 - Error dictionaries live in `app/constants-error.js` (separate from `app/constants.js`).

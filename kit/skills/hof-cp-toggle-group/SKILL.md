@@ -83,7 +83,7 @@ back, or it never moves:
 ```vue
 <FuroToggleGroup
   :parcel="{
-    value: form.textAlign,
+    value: context.formReactive.textAlign,
     options: context.textAlignOptions,
   }"
   @update:value="context.onUpdateTextAlign({ value: $event })"
@@ -129,6 +129,8 @@ token skill (`hof-lib-tokens`) describes.
 
 ## Usage
 
+Each example shows a template and the components it registers. The `context` the template reads is created in the page's `setup()`, together with the reactive state it binds, such as `formReactive`, and returned from it ([[hof-furo-context-patterns]]).
+
 ```vue
 <script>
 import {
@@ -144,7 +146,7 @@ export default {
 
 <template>
   <FuroToggleGroup
-    v-model:value="form.textAlign"
+    v-model:value="context.formReactive.textAlign"
     :parcel="{
       selectionMode: 'single',
       options: [
@@ -188,7 +190,7 @@ export default {
     <FuroSeparator :parcel="{ orientation: 'vertical', decorative: true }" />
 
     <FuroToggleGroup
-      v-model:value="form.textAlign"
+      v-model:value="context.formReactive.textAlign"
       :parcel="{
         selectionMode: 'single',
         options: context.textAlignOptions,

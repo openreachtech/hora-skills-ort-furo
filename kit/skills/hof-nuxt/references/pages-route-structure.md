@@ -11,8 +11,8 @@ Alongside `index.vue`, place these siblings **in the same folder**:
 | File | Role |
 | --- | --- |
 | `<Feature>PageContext.js` | Page orchestration — lifecycle, watchers, template getters |
-| `<Feature>Fetcher.js` | Data loading (see [[fetcher-operation]]) |
-| `<Feature>SubmitterContext.js` | Mutation submission (see [[mutation-operation]]) |
+| `<Feature>Fetcher.js` | Data loading (see [[hof-graphql]]) |
+| `<Feature>SubmitterContext.js` | Mutation submission (see [[hof-graphql]]) |
 | `<Feature>FormElementClerk.js` | Form validation rules |
 | `<Feature>ItemContext.js` | Per-row/item sub-context |
 

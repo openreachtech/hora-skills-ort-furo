@@ -16,7 +16,7 @@ The backend returns a dotted **error code** (e.g. `203.M006.005`), written in th
 
 The map yields an i18n **locale path** (a key such as `errors.invalidPhoneNumber`), and the i18n layer renders it into
 the active language. Every code is its own entry; no arrays, no reverse map. The full dictionary shapes are in
-[[dictionaries]].
+[dictionaries](dictionaries.md).
 
 ---
 
@@ -63,7 +63,7 @@ The main hazard: a duplicate code value silently overwrites a path, because `ERR
 
 ## 3. Resolving and adding entries
 
-Resolution is covered in [[resolving-and-surfacing]] — `extractResolvedErrorLocalePath()`, plus `isUnauthenticated()` and the `errorMessageHashReactive` surfacing pattern.
+Resolution is covered in [resolving-and-surfacing](resolving-and-surfacing.md) — `extractResolvedErrorLocalePath()`, plus `isUnauthenticated()` and the `errorMessageHashReactive` surfacing pattern.
 
 **Adding a new error:**
 

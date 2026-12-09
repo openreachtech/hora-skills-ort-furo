@@ -35,6 +35,8 @@ buildAuthenticatedRequestArguments ({ requestArguments }) {
 
 ```js
 async runRequest ({ launchRequest }) {
+  const sentAtSequence = this.sessionRenewer.settledSequence // read before the request goes out
+
   const capsule = await launchRequest()
 
   if (capsule.isRefreshTokenReused()) {
@@ -46,26 +48,48 @@ async runRequest ({ launchRequest }) {
     return capsule // success, or an unrelated error
   }
 
-  return this.recoverUnauthenticatedRequest({ launchRequest, capsule })
+  return this.recoverUnauthenticatedRequest({ launchRequest, capsule, sentAtSequence })
 }
 
-async recoverUnauthenticatedRequest ({ launchRequest, capsule }) {
-  const renewedToken = await this.sessionRenewer.renewSession() // deduped ([renew](./renew.md))
+async recoverUnauthenticatedRequest ({ launchRequest, capsule, sentAtSequence }) {
+  const renewal = await this.sessionRenewer.renewSession({ sentAtSequence }) // deduped ([renew](./renew.md))
 
-  if (!renewedToken) {
+  if (renewal.failure === SessionRenewer.FAILURE.REFUSED) {
     await this.sessionRevoker.revokeSession()
     return capsule
   }
 
+  if (renewal.failure !== null) {
+    return this.buildUnavailableCapsule({ capsule, renewal }) // keep the session
+  }
+
   return launchRequest() // retry exactly once
 }
+
+buildUnavailableCapsule ({ capsule, renewal }) {
+  return capsule.Ctor.create({
+    responseParcel: capsule.responseParcel,
+    payload: capsule.payload,
+    result: {
+      data: null,
+      errors: [
+        {
+          message: renewal.errorCode
+            ?? capsule.Ctor.networkErrorCode,
+        },
+      ],
+    },
+  })
+}
 ```
+
+**Revoke only a refused session.** An unavailable renewal carries no verdict on the refresh cookie, so revoking could sign out a session that renews once the backend answers again ([renew](./renew.md#refused-or-unavailable)). The runner returns a capsule of the same operation that carries the renewal's error code in place of `Unauthenticated`, so the screen says why the request could not go through, a rotation conflict or a server that could not be reached, through the same dictionary as any other error ([[hof-error-handling]]). A request sent later that finds its token expired renews again.
 
 The retry is a second call of the same thunk, so it is bounded to one — the runner never loops. It takes a thunk, not a launcher, so it is launcher-agnostic and unit-testable with a fake.
 
 ## The composable
 
-`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient(Launcher)`, and routes each `invokeRequest*` through the runner, attaching the token inside the thunk:
+`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each `invokeRequest*` through the runner, attaching the token inside the thunk:
 
 ```js
 const launchRequest = async () => {
@@ -76,7 +100,13 @@ const launchRequest = async () => {
   return client.capsuleRef.value
 }
 
-return runner.runRequest({ launchRequest })
+const capsule = await runner.runRequest({ launchRequest })
+
+client.capsuleRef.value = capsule // the screen reads what the runner settled on
+
+return capsule
 ```
+
+The runner's capsule replaces the one furo stored, so a screen that reads `capsuleRef` shows the renewal's error rather than `Unauthenticated`. A launcher's `afterRequest` hook still sees each launch's own capsule, so read an error the runner may replace from `capsuleRef` once the request settles.
 
 Why an outer wrapper and not the base launcher: overriding `BaseAppGraphqlLauncher` — which every launcher, including the renew one, extends — would form an ES-module cycle. Nothing extends the runner, so it imports the session classes freely.

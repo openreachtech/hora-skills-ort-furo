@@ -1,0 +1,10 @@
+{
+  "@openreachtech/hora-skills-ort-core": [
+    "hoc-jest",
+    "hoc-jsdoc"
+  ],
+  "@openreachtech/hora-skills-ort-renchan": [
+    "hor-cookie-authentication",
+    "hor-oidc-sign-in"
+  ]
+}
