@@ -5,11 +5,17 @@
 ```js
 const sessionRenewer = SessionRenewer.create({ sessionStore, sessionClerk })
 
-const renewal = await sessionRenewer.renewSession() // { accessToken, failure }
+const renewal = await sessionRenewer.renewSession() // { accessToken, failure, errorCode }
 ```
 
 ```js
-async renewSession () {
+async renewSession ({ sentAtSequence = null } = {}) {
+  const settledRenewal = this.sessionStore.settledRenewal.value
+
+  if (sentAtSequence !== null && settledRenewal?.sequence > sentAtSequence) {
+    return this.reuseSettledRenewal({ settledRenewal }) // settled after the request went out
+  }
+
   const runningPromise = this.sessionStore.renewingPromise.value
 
   if (runningPromise) {
@@ -20,21 +26,45 @@ async renewSession () {
     .catch(() => ({
       accessToken: null,
       failure: this.Ctor.FAILURE.UNAVAILABLE, // a lock request the browser refused, for one
+      errorCode: null,
     }))
 
   this.sessionStore.renewingPromise.value = renewingPromise
 
   try {
-    return await renewingPromise
+    const renewal = await renewingPromise
+
+    this.sessionStore.settledRenewal.value = {
+      sequence: this.settledSequence + 1,
+      failure: renewal.failure,
+      errorCode: renewal.errorCode,
+    }
+
+    return renewal
   } finally {
     this.sessionStore.renewingPromise.value = null
+  }
+}
+
+get settledSequence () {
+  return this.sessionStore.settledRenewal.value?.sequence
+    ?? 0
+}
+
+reuseSettledRenewal ({ settledRenewal }) {
+  return {
+    accessToken: this.sessionClerk.retrieveToken(),
+    failure: settledRenewal.failure,
+    errorCode: settledRenewal.errorCode,
   }
 }
 ```
 
 The rejection is caught before the promise is shared, so a caller that joined the renewal receives the same failure instead of the rejection.
 
-A renewal resolves the new access token with `failure: null`, or `accessToken: null` with one of two failures, and the two lead to different screens ([refused or unavailable](#refused-or-unavailable)).
+A renewal resolves the new access token with `failure: null`, or `accessToken: null` with one of two failures, and the two lead to different screens ([refused or unavailable](#refused-or-unavailable)). `errorCode` is the code the renewal failed with, for the request runner to hand on.
+
+**One renewal answers every request sent before it settled.** A request that went out before a renewal and finds its token expired only after the renewal settled passes `sentAtSequence`, the `settledSequence` it read before it went out, and receives the settled outcome instead of renewing again. Without it, two requests of one page that both find the token expired, one answered after the other's renewal settled, renew twice, and after a rotation conflict the second renewal may present the spent cookie, which the backend answers as reuse. The gateway passes nothing, so a navigation renews afresh.
 
 ## One renewal at a time across the tabs
 
@@ -113,20 +143,29 @@ async renewToken () {
       failure: this.resolveFailure({
         capsule,
       }),
+      errorCode: capsule.getErrorMessage(),
+    }
+  }
+
+  const accessToken = capsule.accessToken
+    ?? null
+
+  if (!accessToken) {
+    return {
+      accessToken: null,
+      failure: this.Ctor.FAILURE.UNAVAILABLE, // no token and no refusal code: a proxy's JSON 502, for one
+      errorCode: capsule.Ctor.networkErrorCode,
     }
   }
 
   this.sessionClerk.saveToken({
-    token: capsule.accessToken,
+    token: accessToken,
   })
-
-  const accessToken = this.sessionClerk.retrieveToken()
 
   return {
     accessToken,
-    failure: accessToken
-      ? null
-      : this.Ctor.FAILURE.UNAVAILABLE, // no token and no refusal code: a proxy's JSON 502, for one
+    failure: null,
+    errorCode: null,
   }
 }
 ```
