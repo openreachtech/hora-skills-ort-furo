@@ -24,7 +24,6 @@ isUnauthenticated () {
   return errorCode === ERROR_CODE_HASH.Unauthenticated102X000001
 }
 // isRefreshTokenReused() mirrors this against ERROR_CODE_HASH.RefreshTokenReused205M003001
-// isRefreshTokenRotationConflict() mirrors this against ERROR_CODE_HASH.RefreshTokenRotationConflict204M003001
 ```
 
-`isUnauthenticated()` and `isRefreshTokenReused()` drive the request runner ([request-healing](./request-healing.md)): `isUnauthenticated()` → renew and retry, `isRefreshTokenReused()` → revoke. `isRefreshTokenRotationConflict()` drives one more renewal ([renew](./renew.md#a-rotation-another-request-won)). The codes must match the backend's ([[hor-cookie-authentication]]). For general error-to-message mapping in the UI, see [[hof-error-handling]].
+`isUnauthenticated()` and `isRefreshTokenReused()` drive the request runner ([request-healing](./request-healing.md)): `isUnauthenticated()` → renew and retry, `isRefreshTokenReused()` → revoke. A rotation conflict is neither, so the renewal resolves unavailable and the session is kept ([renew](./renew.md#a-rotation-another-request-won)). The codes must match the backend's ([[hor-cookie-authentication]]). For general error-to-message mapping in the UI, see [[hof-error-handling]].

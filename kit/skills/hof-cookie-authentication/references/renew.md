@@ -58,23 +58,9 @@ static resolveRenewalLocks () {
 
 async renewAcrossTabs () {
   if (this.renewalLocks === null) {
-    return this.settleConflict({
-      renewal: await this.renewToken(), // no Web Locks API: deduplicated inside the tab only
-    })
+    return this.renewToken() // no Web Locks API: deduplicated inside the tab only
   }
 
-  const renewal = await this.renewUnderLock()
-
-  if (renewal.failure !== this.Ctor.FAILURE.CONFLICT) {
-    return renewal
-  }
-
-  return this.settleConflict({
-    renewal: await this.renewUnderLock(), // once more, in a new turn of the lock
-  })
-}
-
-renewUnderLock () {
   return this.renewalLocks.request(
     this.Ctor.LOCK_NAME,
     () => this.renewToken() // held until this settles, a rejection included
@@ -154,24 +140,19 @@ async renewToken () {
 
 ## Refused or unavailable
 
-Only two answers mean the session is gone, and one more asks for another try ([a rotation another request won](#a-rotation-another-request-won)). The backend raises `Unauthenticated` when the refresh cookie is missing, expired or revoked, and `RefreshTokenReused` when a spent cookie comes back ([[hor-cookie-authentication]]). Every other failure says nothing about the cookie, which may still be valid: a timeout, no connection, a `502` from the same-origin proxy while the backend is down ([[hof-error-handling]]), or a backend error such as a data store it cannot reach.
+Only two answers mean the session is gone. A rotation another request won is not one of them ([a rotation another request won](#a-rotation-another-request-won)). The backend raises `Unauthenticated` when the refresh cookie is missing, expired or revoked, and `RefreshTokenReused` when a spent cookie comes back ([[hor-cookie-authentication]]). Every other failure says nothing about the cookie, which may still be valid: a timeout, no connection, a `502` from the same-origin proxy while the backend is down ([[hof-error-handling]]), or a backend error such as a data store it cannot reach.
 
 ```js
 static get FAILURE () {
   return {
     REFUSED: 'refused', // the backend turned the cookie down: no session
     UNAVAILABLE: 'unavailable', // no verdict on the cookie: the session may still stand
-    CONFLICT: 'conflict', // another request rotated the cookie first: never leaves the renewer
   }
 }
 
 resolveFailure ({ capsule }) {
   if (capsule.isUnauthenticated() || capsule.isRefreshTokenReused()) {
     return this.Ctor.FAILURE.REFUSED
-  }
-
-  if (capsule.isRefreshTokenRotationConflict()) {
-    return this.Ctor.FAILURE.CONFLICT
   }
 
   return this.Ctor.FAILURE.UNAVAILABLE
@@ -183,24 +164,24 @@ resolveFailure ({ capsule }) {
 
 ## A rotation another request won
 
-The backend raises `RefreshTokenRotationConflict` when the presented cookie was live as it read it, but another request spent or revoked it before the rotation ([[hor-cookie-authentication]]). Nothing is revoked and the cookie is left alone, so one more renewal ends in a fresh pair after a lost race, or in `Unauthenticated` after a revocation.
+The backend raises `RefreshTokenRotationConflict` when the presented cookie was live as it read it, but another request spent or revoked it before the rotation ([[hor-cookie-authentication]]). Nothing is revoked and the cookie is left alone. It is no refusal, so `resolveFailure()` lets it fall through to `UNAVAILABLE`.
 
-```js
-settleConflict ({ renewal }) {
-  if (renewal.failure !== this.Ctor.FAILURE.CONFLICT) {
-    return renewal
-  }
+- **Never resend the renewal on its own, at once or after a delay, and never sign out on it.** The code says nothing about whether the winner's next cookie has reached this browser. A resend that still carries the cookie both requests presented reads a spent row, and the backend answers it as reuse and revokes the series for every tab, the winner's included.
+- **The next renewal comes from a later action or navigation**, under the renewal lock, and presents whatever cookie the browser holds by then:
 
-  return {
-    accessToken: null,
-    failure: this.Ctor.FAILURE.UNAVAILABLE, // a second conflict, or no lock to order the retry
-  }
-}
-```
+| The browser holds | The next renewal ends in |
+| :-- | :-- |
+| the winner's cookie, set by its `Set-Cookie` | a fresh pair, as any other renewal |
+| the cookie it presented, because the winner's never reached it | `RefreshTokenReused`, and the series is revoked |
+| a cookie whose series a sign-out revoked after the read | `Unauthenticated` |
 
-- **Renew once more, in a new turn of the lock, and never inside the callback that saw the conflict.** A retry sent while the browser still holds the cookie it first presented reads the spent row, and the backend answers it as reuse and revokes the series. A new turn of the lock is the earliest point at which the winning renewal's cookie can have landed.
-- **Without the Web Locks API there is no retry.** Nothing orders the tabs, so nothing says when the winner's cookie has landed, and the conflict resolves `UNAVAILABLE`.
-- **The conflict never leaves the renewer.** A second conflict, like the first one without a lock, resolves `UNAVAILABLE`, so the callers see only the two failures below and neither signs out nor revokes.
-- **A winner that never stores its cookie still ends the series.** Where the winning request came from a tab closed during its renewal, its cookie may never land, and the retry presents the spent one. The backend answers it as reuse, as it answers the next tab after such a close today.
+- **The renewal lock keeps the conflict rare.** Within one browser the tabs renew one at a time, so the conflict arises mostly where the lock does not reach: a page served from an insecure context, a server-side caller, or another client sharing the cookie.
+
+Keeping the session on a conflict is what the backend requires, and which version of this skill does so is fixed:
+
+| `@openreachtech/hora-skills-ort-furo` | What the request runner does on a conflict |
+| :-- | :-- |
+| `0.12.0` and earlier | treats it as any failed renewal, and signs out |
+| `0.13.0` and later | classifies the code, and keeps the session |
 
 Each caller turns the two failures into a different outcome. The gateway ([gateway](./gateway.md)) sends a refused session to sign-in and an unavailable one to the error page, and the request runner ([request-healing](./request-healing.md)) revokes only a refused session.
