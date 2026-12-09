@@ -23,5 +23,5 @@ Furo apps style UI with a **unit-selector** strategy that keeps specificity low,
 
 | Topic | Description | Reference |
 | --- | --- | --- |
-| Global stylesheets | Fixed `nuxt.config.js` load order, numeric prefixes, where global vs scoped styles live | [global-stylesheets](references/global-stylesheets.md) |
+| Global stylesheets | Fixed `nuxt.config.js` load order after `furo.css`, where global vs scoped styles live | [global-stylesheets](references/global-stylesheets.md) |
 | Transitions | When to add `will-change` for `transform` sub-pixel jitter | [transitions](references/transitions.md) |
