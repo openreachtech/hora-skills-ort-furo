@@ -5,7 +5,7 @@
 ```js
 const sessionRenewer = SessionRenewer.create({ sessionStore, sessionClerk })
 
-const accessToken = await sessionRenewer.renewSession() // string | null
+const renewal = await sessionRenewer.renewSession() // { accessToken, failure }
 ```
 
 ```js
@@ -17,18 +17,24 @@ async renewSession () {
   }
 
   const renewingPromise = this.renewAcrossTabs()
+    .catch(() => ({
+      accessToken: null,
+      failure: this.Ctor.FAILURE.UNAVAILABLE, // a lock request the browser refused, for one
+    }))
 
   this.sessionStore.renewingPromise.value = renewingPromise
 
   try {
     return await renewingPromise
-  } catch {
-    return null // a lock request the browser refused, for one
   } finally {
     this.sessionStore.renewingPromise.value = null
   }
 }
 ```
+
+The rejection is caught before the promise is shared, so a caller that joined the renewal receives the same failure instead of the rejection.
+
+A renewal resolves the new access token with `failure: null`, or `accessToken: null` with one of two failures, and the two lead to different screens ([refused or unavailable](#refused-or-unavailable)).
 
 ## One renewal at a time across the tabs
 
@@ -90,7 +96,7 @@ static get timeoutMilliseconds () {
 }
 ```
 
-The abort reaches `renewToken()` as a capsule, never as a rejection. The launcher resolves a capsule whose `hasTimeoutError()` is true and whose `getErrorMessage()` returns `192.X000.003`. `renewToken()` stores a token only from a capsule without an error, so a timed-out renewal resolves `null`, the lock callback settles, and the next tab takes the lock.
+The abort reaches `renewToken()` as a capsule, never as a rejection. The launcher resolves a capsule whose `hasTimeoutError()` is true and whose `getErrorMessage()` returns `192.X000.003`. `renewToken()` stores a token only from a capsule without an error, so a timed-out renewal resolves a failure, the lock callback settles, and the next tab takes the lock.
 
 ```js
 async renewToken () {
@@ -102,22 +108,58 @@ async renewToken () {
     })
 
   if (capsule.hasError()) {
-    return null // a timeout (192.X000.003) ends here too
+    return {
+      accessToken: null,
+      failure: this.resolveFailure({
+        capsule,
+      }),
+    }
   }
 
   this.sessionClerk.saveToken({
     token: capsule.accessToken,
   })
 
-  return this.sessionClerk.retrieveToken()
+  const accessToken = this.sessionClerk.retrieveToken()
+
+  return {
+    accessToken,
+    failure: accessToken
+      ? null
+      : this.Ctor.FAILURE.UNAVAILABLE, // no token and no refusal code: a proxy's JSON 502, for one
+  }
 }
 ```
 
 - **Abort the request instead of racing it.** A `Promise.race` between `renewToken()` and a timer settles the lock while the request is still in flight, which reopens the race between tabs that the lock exists to close. The payload timeout aborts the request itself, so the lock is released once the browser has stopped waiting.
 - **The timeout bounds the HTTP wait, and the lock lasts until `renewToken()` settles.** The launcher still awaits its `afterRequest` hook after a timed-out request, so a renew launcher whose hook waits on something keeps the lock for that long. Keep the hook of the renew launcher free of anything that waits.
 - **The abort stops the browser, and the backend may have finished.** A renewal that reached the backend before the timeout may already have rotated the cookie. Where the browser stored the new cookie before the abort, the next tab presents it and renews normally. Where it never received the new cookie, the next tab presents the retired one, and the backend answers it as reuse, the same outcome as a tab closed during its renewal.
-- **A timed-out renewal counts as a failed one.** `renewSession()` resolves `null`, so the gateway finds no session ([gateway](./gateway.md)), and the request runner revokes the session ([request-healing](./request-healing.md)). Keep the timeout well above a normal renewal, so only a request that has truly stalled reaches it.
+- **A timed-out renewal counts as an unavailable one.** The backend never answered about the cookie, so the gateway shows the error page instead of the sign-in form ([gateway](./gateway.md)), and the request runner keeps the session ([request-healing](./request-healing.md)). Keep the timeout well above a normal renewal, so only a request that has truly stalled reaches it.
 - **The timer starts in the fetcher, after the request and its body are built**, which is also after the launcher's `beforeRequest` hook. It stops once the whole response body has arrived or the request has failed. `0`, the furo default, waits without limit.
 - **It needs `@openreachtech/furo` 2.0.0 or later**, which the boilerplate carries from release 3.2.1 (`@openreachtech/furo-nuxt` 3). The furo 1.x launcher has no timeout and ignores the getter, so on an older boilerplate a stalled renewal still holds the lock for as long as it hangs.
 
-`renewSession()` returns `null` on failure; the caller — the gateway ([gateway](./gateway.md)) or the request runner ([request-healing](./request-healing.md)) — treats `null` as "could not renew".
+## Refused or unavailable
+
+Only two answers mean the session is gone. The backend raises `Unauthenticated` when the refresh cookie is missing, expired or revoked, and `RefreshTokenReused` when a spent cookie comes back ([[hor-cookie-authentication]]). Every other failure says nothing about the cookie, which may still be valid: a timeout, no connection, a `502` from the same-origin proxy while the backend is down ([[hof-error-handling]]), or a backend error such as a data store it cannot reach.
+
+```js
+static get FAILURE () {
+  return {
+    REFUSED: 'refused', // the backend turned the cookie down: no session
+    UNAVAILABLE: 'unavailable', // no verdict on the cookie: the session may still stand
+  }
+}
+
+resolveFailure ({ capsule }) {
+  if (capsule.isUnauthenticated() || capsule.isRefreshTokenReused()) {
+    return this.Ctor.FAILURE.REFUSED
+  }
+
+  return this.Ctor.FAILURE.UNAVAILABLE
+}
+```
+
+- **List the refusals, never the outages.** The outages have no fixed set of codes, since a data-store error reaches the browser in whatever form the backend's error handling gives it. Two named codes are the only answer that can be checked, so everything else falls through to `UNAVAILABLE`, an answer without an error and without a token included. A proxy that answers `502` with a JSON body of its own parses without an error, and it says nothing about the cookie either.
+- **Never read an outage as "no session".** Reloading a guarded page while the backend is down would land a signed-in user on an empty sign-in form, with nothing to say that the server is the problem, and the request runner would sign out a session that would have renewed a minute later.
+
+Each caller turns the two failures into a different outcome. The gateway ([gateway](./gateway.md)) sends a refused session to sign-in and an unavailable one to the error page, and the request runner ([request-healing](./request-healing.md)) revokes only a refused session.

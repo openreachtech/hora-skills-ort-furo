@@ -50,16 +50,22 @@ async runRequest ({ launchRequest }) {
 }
 
 async recoverUnauthenticatedRequest ({ launchRequest, capsule }) {
-  const renewedToken = await this.sessionRenewer.renewSession() // deduped ([renew](./renew.md))
+  const renewal = await this.sessionRenewer.renewSession() // deduped ([renew](./renew.md))
 
-  if (!renewedToken) {
+  if (renewal.failure === SessionRenewer.FAILURE.REFUSED) {
     await this.sessionRevoker.revokeSession()
     return capsule
+  }
+
+  if (renewal.failure !== null) {
+    return capsule // unavailable: keep the session for the next request to renew
   }
 
   return launchRequest() // retry exactly once
 }
 ```
+
+**Revoke only a refused session.** An unavailable renewal carries no verdict on the refresh cookie, so revoking could sign out a session that renews once the backend answers again ([renew](./renew.md#refused-or-unavailable)). The runner returns the request's own capsule, and the next request that finds its token expired tries the renewal again.
 
 The retry is a second call of the same thunk, so it is bounded to one — the runner never loops. It takes a thunk, not a launcher, so it is launcher-agnostic and unit-testable with a fake.
 
