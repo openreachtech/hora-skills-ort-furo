@@ -1,5 +1,6 @@
 import {
   readdirSync,
+  readFileSync,
 } from 'node:fs'
 import {
   fileURLToPath,
@@ -9,7 +10,7 @@ import MarkdownDocumentCatalog from '../../tools/MarkdownDocumentCatalog.js'
 
 /*
  * A [[name]] link points at a skill, never at a file. A name of this package has to
- * be one of its folders; any other name has to carry the prefix of a sibling package.
+ * be one of its folders, and a name of a sibling package has to be listed in the fixture.
  */
 describe('Skill links under kit/', () => {
   const rootPath = fileURLToPath(new URL('../../../kit/', import.meta.url))
@@ -21,10 +22,14 @@ describe('Skill links under kit/', () => {
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
 
-  const siblingPrefixPattern = /^(?:hoc|hor|hos|hodj|honx|homc)-[a-z0-9-]+$/u
+  const siblingSkillNameHash = JSON.parse(
+    readFileSync(fileURLToPath(new URL('../../fixtures/skill-links/sibling-skill-names.json', import.meta.url)), 'utf8')
+  )
+  const siblingSkillNames = Object.values(siblingSkillNameHash)
+    .flat()
 
   const isUnknownSkillName = name => !ownSkillNames.includes(name)
-    && !siblingPrefixPattern.test(name)
+    && !siblingSkillNames.includes(name)
 
   const catalog = MarkdownDocumentCatalog.create({
     rootPath,
