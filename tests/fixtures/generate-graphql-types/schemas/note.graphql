@@ -1,0 +1,24 @@
+type Query {
+  note(id: Int!): Note
+}
+
+type Note {
+  id: Int!
+  body: String
+  author: Author
+  tags: [String!]
+  labels: [String]!
+  revisions: [String]
+  keywords: [String!]!
+}
+
+type Author {
+  name: String!
+}
+
+input NoteInput {
+  title: String!
+  body: String
+  tags: [String!]
+  labels: [String]!
+}
