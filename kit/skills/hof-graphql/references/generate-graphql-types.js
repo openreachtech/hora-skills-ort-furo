@@ -321,16 +321,23 @@ function renderEnum (definition) {
 
 function renderInterface (definition) {
   const lines = [`    interface ${definition.name} {`]
+  const isInput = definition.kind === Kind.INPUT_OBJECT_TYPE_DEFINITION
 
   for (const field of definition.fields ?? []) {
-    const { type, isOptional } = toTypeScriptType(field.type)
-    const optionalMarker = isOptional ? '?' : ''
+    const fieldType = toTypeScriptType(field.type)
+    const optionalMarker = isInput && fieldType.isNullable ? '?' : ''
 
-    lines.push(`      ${field.name.value}${optionalMarker}: ${type}`)
+    lines.push(`      ${field.name.value}${optionalMarker}: ${renderNullableType(fieldType)}`)
   }
 
   lines.push('    }')
   return lines
+}
+
+function renderNullableType ({ type, isNullable }) {
+  return isNullable
+    ? `${type} | null`
+    : type
 }
 
 function toTypeScriptType (typeNode) {
@@ -338,15 +345,15 @@ function toTypeScriptType (typeNode) {
     const innerType = toTypeScriptType(typeNode.type)
     return {
       type: innerType.type,
-      isOptional: false,
+      isNullable: false,
     }
   }
 
   if (typeNode.kind === Kind.LIST_TYPE) {
     const innerType = toTypeScriptType(typeNode.type)
     return {
-      type: `Array<${innerType.type}>`,
-      isOptional: true,
+      type: `Array<${renderNullableType(innerType)}>`,
+      isNullable: true,
     }
   }
 
@@ -355,7 +362,7 @@ function toTypeScriptType (typeNode) {
 
     return {
       type: scalarConfig?.type ?? typeNode.name.value,
-      isOptional: true,
+      isNullable: true,
     }
   }
 
