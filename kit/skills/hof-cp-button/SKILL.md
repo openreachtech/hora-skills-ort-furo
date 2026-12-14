@@ -41,7 +41,7 @@ this skill was written.
 | `variant` | `FuroButtonVariant` | `'default'` | Visual style preset. Six variants exist: default, secondary, destructive, outline, ghost, link. |
 | `size` | `FuroButtonSize` | `'default'` | Size preset. Four sizes exist: default, sm, lg, and a square icon size. |
 | `disabled` | `boolean` | `false` | Disables interaction; also respects a fallthrough `disabled` attribute. With `asChild`, it is bound on the child. |
-| `loading` | `boolean` | `false` | Shows the loading slot and blocks the click emit. |
+| `loading` | `boolean` | `false` | Shows the loading slot, blocks the click emit, and sets native `disabled` on a native button root, which drops its focus. See [`loading`: a busy button drops focus](#loading-a-busy-button-drops-focus). |
 | `asChild` | `boolean` | `false` | Merge props and behavior onto a single child element, `disabled` and `type` included. |
 | `type` | `'button' \| 'submit' \| 'reset'` | `'button'` | Native button type. With `asChild`, it is bound on the child. |
 
@@ -114,6 +114,29 @@ While `disabled` or `loading` is true, `FuroButton` withholds its `click` emit
 and nothing else. The child keeps its tab stop and its default action, so a
 "disabled" `<a href>`, `RouterLink` or `NuxtLink` still navigates. Render a
 link that must not navigate without its `href` or `to`.
+
+## `loading`: a busy button drops focus
+
+While `loading` is true, `FuroButton` renders its native `<button>` root with
+`disabled`, exactly as it does for `disabled`. A disabled button cannot hold
+focus, so a button that turns busy while it has focus, such as the submit
+button the user just pressed, drops focus to the page body: the focus ring
+disappears, a screen reader loses its place, and a browser that does not keep
+the navigation starting point sends the next Tab back to the top. An `asChild` child gets `tabindex="-1"` instead,
+which takes it out of the tab order but leaves focus where it is.
+
+To keep focus on a busy button, leave `loading` and `disabled` false on it and
+hold the busy state in the Context. That gives up the loading overlay and the
+built-in block, so the page carries both itself:
+
+- The Context method the click forwards to returns at once while the action
+  runs, because `FuroButton` no longer blocks the emit. A form submitted with
+  Enter reaches the same guard through its own submit handler.
+- Pass `aria-busy` as an attribute, `:aria-busy="context.isSaving() ? 'true' : undefined"`,
+  and let the label say the button is busy. Fallthrough attributes land on the
+  root after the ones `FuroButton` derives from the parcel.
+
+Keep `loading` for a button that does not have focus when it turns busy.
 
 ## Appearance
 
