@@ -17,17 +17,17 @@ declare global {
     type SortDirection = 'ASC' | 'DESC'
 
     // shared shapes
-    interface PaginationInput { limit: number; offset: number; sort?: SortInput }
+    interface PaginationInput { limit: number; offset: number; sort?: SortInput | null }
 
     // inputs
     interface SignInInput { email: string; password: string }
 
     // results / entities
     interface AuthResult { accessToken: string; expiredAt: DateTime }
-    interface GenderCategory { id: number; name: string; displayName: string }
+    interface GenderCategory { id: number; name: string; displayName: string | null }
     interface CustomerReceiptsInput {
-      receiptSourceCategoryIds?: Array<number>
-      receiptStatusIds?: Array<number>
+      receiptSourceCategoryIds?: Array<number> | null
+      receiptStatusIds?: Array<number> | null
       pagination: PaginationInput
     }
   }
