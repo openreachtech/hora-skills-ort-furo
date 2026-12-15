@@ -89,6 +89,7 @@ export default {
   <FuroStepper
     v-model:value="context.activeStepValue"
     :parcel="{
+      value: context.activeStepValue,
       steps: context.wizardSteps,
       linear: true,
     }"
@@ -116,6 +117,7 @@ Indicator-strip-only mode, where the step content lives in the page itself:
   <FuroStepper
     v-model:value="context.activeStepValue"
     :parcel="{
+      value: context.activeStepValue,
       steps: context.wizardSteps,
       showPanels: false,
     }"
@@ -134,6 +136,9 @@ Indicator-strip-only mode, where the step content lives in the page itself:
   documented exception to the project's general no-`v-model` rule, which
   applies only to custom in-project components, not to `furo-vue` library
   components.
+- Pass the bound value into `parcel.value` as well. The stepper reads the
+  active step from `parcel` and only emits through `v-model`, so a step the
+  context sets through `v-model` alone is never shown.
 - Never import the underlying headless primitive — only the public
   `FuroStepper` export.
 - Keep the `steps` array and step-transition/validation logic (e.g. whether
