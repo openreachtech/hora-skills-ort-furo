@@ -5,15 +5,15 @@
 ```js
 const sessionRenewer = SessionRenewer.create({ sessionStore, sessionClerk })
 
-const renewal = await sessionRenewer.renewSession() // { accessToken, failure, errorCode }
+const renewal = await sessionRenewer.renewSession() // { accessToken, failure, errorCode, holdsRenewals }
 ```
 
 ```js
 async renewSession ({ sentAtSequence = null } = {}) {
   const settledRenewal = this.sessionStore.settledRenewal.value
 
-  if (sentAtSequence !== null && settledRenewal?.sequence > sentAtSequence) {
-    return this.reuseSettledRenewal({ settledRenewal }) // settled after the request went out
+  if (this.answersFromSettledRenewal({ settledRenewal, sentAtSequence })) {
+    return this.reuseSettledRenewal({ settledRenewal })
   }
 
   const runningPromise = this.sessionStore.renewingPromise.value
@@ -27,6 +27,7 @@ async renewSession ({ sentAtSequence = null } = {}) {
       accessToken: null,
       failure: this.Ctor.FAILURE.UNAVAILABLE, // a lock request the browser refused, for one
       errorCode: null,
+      holdsRenewals: false,
     }))
 
   this.sessionStore.renewingPromise.value = renewingPromise
@@ -38,12 +39,30 @@ async renewSession ({ sentAtSequence = null } = {}) {
       sequence: this.settledSequence + 1,
       failure: renewal.failure,
       errorCode: renewal.errorCode,
+      holdsRenewals: renewal.holdsRenewals,
+      heldToken: renewal.holdsRenewals
+        ? this.sessionClerk.retrieveToken() // the token the conflict found
+        : null,
     }
 
     return renewal
   } finally {
     this.sessionStore.renewingPromise.value = null
   }
+}
+
+answersFromSettledRenewal ({ settledRenewal, sentAtSequence }) {
+  if (sentAtSequence === null || !settledRenewal) {
+    return false // the gateway renews afresh
+  }
+
+  return this.holdsRenewals({ settledRenewal })
+    || settledRenewal.sequence > sentAtSequence
+}
+
+holdsRenewals ({ settledRenewal }) {
+  return settledRenewal.holdsRenewals
+    && settledRenewal.heldToken === this.sessionClerk.retrieveToken() // a new sign-in releases it
 }
 
 get settledSequence () {
@@ -58,15 +77,36 @@ reuseSettledRenewal ({ settledRenewal }) {
       : this.sessionClerk.retrieveToken(),
     failure: settledRenewal.failure,
     errorCode: settledRenewal.errorCode,
+    holdsRenewals: settledRenewal.holdsRenewals,
   }
 }
 ```
 
 The rejection is caught before the promise is shared, so a caller that joined the renewal receives the same failure instead of the rejection.
 
-A renewal resolves the new access token with `failure: null`, or `accessToken: null` with one of two failures, and the two lead to different screens ([refused or unavailable](#refused-or-unavailable)). `errorCode` is the code the renewal failed with, for the request runner to hand on.
+A renewal resolves the new access token with `failure: null`, or `accessToken: null` with one of two failures, and the two lead to different screens ([refused or unavailable](#refused-or-unavailable)). `errorCode` is the code the renewal failed with, for the request runner to hand on. `holdsRenewals` is true for a rotation conflict alone ([a rotation another request won](#a-rotation-another-request-won)).
 
-**One renewal answers every request sent before it settled.** A request that went out before a renewal and finds its token expired only after the renewal settled passes `sentAtSequence`, the `settledSequence` it read before it went out, and receives the settled outcome instead of renewing again. Without it, two requests of one page that both find the token expired, one answered after the other's renewal settled, renew twice, and after a rotation conflict the second renewal may present the spent cookie, which the backend answers as reuse. The gateway passes nothing, so a navigation renews afresh.
+**One renewal answers every request sent before it settled.** A request that went out before a renewal and finds its token expired only after the renewal settled passes `sentAtSequence`, the `settledSequence` it read before it went out, and receives the settled outcome instead of renewing again. Without it, two requests of one page that both find the token expired, one answered after the other's renewal settled, renew twice, and after a rotation conflict the second renewal may present the spent cookie, which the backend answers as reuse. The gateway passes nothing, so the renewal of a reload runs afresh.
+
+## One sign-out per refused renewal
+
+The request runner revokes a refused session, and every request that shared the refusal reaches that branch together. The store keeps the sequence of the renewal whose session was revoked, so the first request claims the sign-out and the rest return at once.
+
+```js
+claimRefusalRevocation () {
+  const sequence = this.settledSequence
+
+  if (this.sessionStore.revokedSequence.value === sequence) {
+    return false // another request already signs this refusal out
+  }
+
+  this.sessionStore.revokedSequence.value = sequence
+
+  return true
+}
+```
+
+The claim reads and writes in one synchronous step, so two requests resumed from the same renewal cannot both win it.
 
 ## One renewal at a time across the tabs
 
@@ -146,6 +186,7 @@ async renewToken () {
         capsule,
       }),
       errorCode: capsule.getErrorMessage(),
+      holdsRenewals: capsule.isRefreshTokenRotationConflict(),
     }
   }
 
@@ -157,6 +198,7 @@ async renewToken () {
       accessToken: null,
       failure: this.Ctor.FAILURE.UNAVAILABLE, // no token and no refusal code: a proxy's JSON 502, for one
       errorCode: capsule.Ctor.networkErrorCode,
+      holdsRenewals: false,
     }
   }
 
@@ -168,6 +210,7 @@ async renewToken () {
     accessToken,
     failure: null,
     errorCode: null,
+    holdsRenewals: false,
   }
 }
 ```
@@ -208,7 +251,8 @@ resolveFailure ({ capsule }) {
 The backend raises `RefreshTokenRotationConflict` when the presented cookie was live as it read it, but another request spent or revoked it before the rotation ([[hor-cookie-authentication]]). Nothing is revoked and the cookie is left alone. It is no refusal, so `resolveFailure()` lets it fall through to `UNAVAILABLE`.
 
 - **Never resend the renewal on its own, at once or after a delay, and never sign out on it.** The code says nothing about whether the winner's next cookie has reached this browser. A resend that still carries the cookie both requests presented reads a spent row, and the backend answers it as reuse and revokes the series for every tab, the winner's included.
-- **The next renewal comes from a later action or navigation**, under the renewal lock, and presents whatever cookie the browser holds by then:
+- **Hold every renewal a request asks for until the page reloads.** Nothing tells the tab when the winner's `Set-Cookie` has landed, and a page that polls or sends one request after another would otherwise renew right after the conflict, with the cookie it just presented. The settled conflict carries `holdsRenewals`, and `renewSession()` answers every later request from it, so each one hands the screen the conflict's code. A reload empties the store, and its gateway renews afresh. A sign-in in the same tab replaces the token the conflict found, and that releases the hold. The store keeps the rest of the settled renewal, so a request of the previous session still answered late reads its outcome instead of renewing for the new one.
+- **The next renewal comes from that reload**, under the renewal lock, and presents whatever cookie the browser holds by then:
 
 | The browser holds | The next renewal ends in |
 | :-- | :-- |
@@ -223,6 +267,7 @@ Keeping the session on a conflict is what the backend requires, and which versio
 | `@openreachtech/hora-skills-ort-furo` | What the request runner does on a conflict |
 | :-- | :-- |
 | `0.12.0` and earlier | treats it as any failed renewal, and signs out |
-| `0.13.0` and later | classifies the code, and keeps the session |
+| `0.13.0` | classifies the code, and keeps the session |
+| `0.13.1` and later | keeps the session, and holds the renewals requests ask for until a reload |
 
 Each caller turns the two failures into a different outcome. The gateway ([gateway](./gateway.md)) sends a refused session to sign-in and an unavailable one to the error page, and the request runner ([request-healing](./request-healing.md)) revokes only a refused session.

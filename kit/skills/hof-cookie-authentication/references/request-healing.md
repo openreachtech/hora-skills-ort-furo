@@ -3,7 +3,7 @@
 Every request carries the access token and self-heals on an auth failure. Three pieces:
 
 - `SessionRequestAuthorizer` — attaches the in-memory token to the request as a header.
-- `SessionRequestRunner` — the decision: renew + retry on `Unauthenticated`, revoke on `RefreshTokenReused`.
+- `SessionRequestRunner` — the decision: renew + retry on `Unauthenticated`, revoke on `RefreshTokenReused` or a refused renewal.
 - `useAppGraphqlClient` — the thin Nuxt-context bridge wrapping furo's `useGraphqlClient` ([[hof-graphql]]).
 
 ## Attach the token per request
@@ -55,7 +55,10 @@ async recoverUnauthenticatedRequest ({ launchRequest, capsule, sentAtSequence })
   const renewal = await this.sessionRenewer.renewSession({ sentAtSequence }) // deduped ([renew](./renew.md))
 
   if (renewal.failure === SessionRenewer.FAILURE.REFUSED) {
-    await this.sessionRevoker.revokeSession()
+    if (this.sessionRenewer.claimRefusalRevocation()) {
+      await this.sessionRevoker.revokeSession({ isRefused: true }) // once per refused renewal
+    }
+
     return capsule
   }
 
@@ -83,29 +86,55 @@ buildUnavailableCapsule ({ capsule, renewal }) {
 }
 ```
 
-**Revoke only a refused session.** An unavailable renewal carries no verdict on the refresh cookie, so revoking could sign out a session that renews once the backend answers again ([renew](./renew.md#refused-or-unavailable)). The runner returns a capsule of the same operation that carries the renewal's error code in place of `Unauthenticated`, so the screen says why the request could not go through, a rotation conflict or a server that could not be reached, through the same dictionary as any other error ([[hof-error-handling]]). A request sent later that finds its token expired renews again.
+**Revoke a refused session once.** Every request that shared the refused renewal, or was answered from it, reaches this branch, and only the first to claim the renewal's sequence sends the sign-out ([renew](./renew.md#one-sign-out-per-refused-renewal)).
+
+**Revoke only a refused session.** An unavailable renewal carries no verdict on the refresh cookie, so revoking could sign out a session that renews once the backend answers again ([renew](./renew.md#refused-or-unavailable)). The runner returns a capsule of the same operation that carries the renewal's error code in place of `Unauthenticated`, so the screen says why the request could not go through, a rotation conflict or a server that could not be reached, through the same dictionary as any other error ([[hof-error-handling]]). A request sent later that finds its token expired renews again, unless the renewal ended in a rotation conflict, which holds every renewal a request asks for until the page reloads ([renew](./renew.md#a-rotation-another-request-won)).
+
+**Read the rebuilt capsule by its code.** It keeps the `responseParcel` of the request that was answered `Unauthenticated`, and furo's own checks, `hasTimeoutError()` and `hasNetworkError()` among them, read that parcel rather than the code. A renewal that timed out therefore hands the screen a capsule whose `hasTimeoutError()` is `false` and whose `getErrorMessage()` is `192.X000.003`. Branch on `getErrorMessage()` through the error dictionary ([[hof-error-handling]]), never on the parcel checks.
 
 The retry is a second call of the same thunk, so it is bounded to one — the runner never loops. It takes a thunk, not a launcher, so it is launcher-agnostic and unit-testable with a fake.
 
 ## The composable
 
-`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each `invokeRequest*` through the runner, attaching the token inside the thunk:
+`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each sender through the runner, attaching the token inside the thunk:
 
 ```js
-const launchRequest = async () => {
-  const authenticatedRequestArguments = sessionAuthorizer.buildAuthenticatedRequestArguments({ requestArguments })
+const runHealedRequest = async ({ sendRequest, requestArguments = {} }) => {
+  const launchRequest = async () => {
+    const authenticatedRequestArguments = sessionAuthorizer.buildAuthenticatedRequestArguments({ requestArguments })
 
-  await invokeRequest(authenticatedRequestArguments) // furo's sender
+    await sendRequest(authenticatedRequestArguments) // a sender of furo's that resolves once the capsule is stored
 
-  return client.capsuleRef.value
+    return client.capsuleRef.value
+  }
+
+  const capsule = await runner.runRequest({ launchRequest })
+
+  client.capsuleRef.value = capsule // the screen reads what the runner settled on
+
+  return capsule
 }
 
-const capsule = await runner.runRequest({ launchRequest })
-
-client.capsuleRef.value = capsule // the screen reads what the runner settled on
-
-return capsule
+return {
+  capsuleRef: client.capsuleRef,
+  invokeRequestOnEvent: requestArguments => runHealedRequest({
+    sendRequest: client.invokeRequestOnEvent,
+    requestArguments,
+  }),
+  invokeRequestOnMounted: requestArguments => {
+    onMounted(() => runHealedRequest({
+      sendRequest: client.invokeRequestOnEvent, // the mounted sender returns before its request runs
+      requestArguments,
+    }))
+  },
+  invokeRequestWithFormValueHash: requestArguments => runHealedRequest({
+    sendRequest: client.invokeRequestWithFormValueHash,
+    requestArguments,
+  }),
+}
 ```
+
+**Heal a request sent on mount inside the mounted callback.** furo's `invokeRequestOnMounted()` registers an `onMounted` callback and returns at once, so a thunk that awaited it would read the pending capsule before the query ran, and a query answered `Unauthenticated` on mount would never renew. The composable registers its own callback and sends through `invokeRequestOnEvent()`, which resolves once the capsule is stored, so the runner reads the answer. Call `useAppGraphqlClient()` in `setup()`, where `onMounted()` can register.
 
 The runner's capsule replaces the one furo stored, so a screen that reads `capsuleRef` shows the renewal's error rather than `Unauthenticated`. A launcher's `afterRequest` hook still sees each launch's own capsule, so read an error the runner may replace from `capsuleRef` once the request settles.
 

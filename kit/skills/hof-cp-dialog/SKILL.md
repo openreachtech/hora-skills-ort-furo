@@ -200,7 +200,11 @@ export default {
 <template>
   <FuroDialog
     v-model:open="context.isEditDialogOpen"
-    :parcel="{ title: 'Edit member', busy: context.isSubmitting }"
+    :parcel="{
+      open: context.isEditDialogOpen,
+      title: 'Edit member',
+      busy: context.isSubmitting,
+    }"
   >
     <template #trigger>
       <button type="button">
@@ -216,6 +220,7 @@ export default {
   <FuroAlertDialog
     v-model:open="context.isDeleteConfirmOpen"
     :parcel="{
+      open: context.isDeleteConfirmOpen,
       title: 'Delete this member?',
       description: 'This action cannot be undone.',
       tone: 'destructive',
@@ -227,7 +232,12 @@ export default {
 
   <FuroDrawer
     v-model:open="context.isFilterDrawerOpen"
-    :parcel="{ side: 'right', title: 'Filters', dragHandle: true }"
+    :parcel="{
+      open: context.isFilterDrawerOpen,
+      side: 'right',
+      title: 'Filters',
+      dragHandle: true,
+    }"
   >
     <template #default>
       <FilterForm @apply="context.onApplyFilters({ payload: $event })" />
@@ -242,6 +252,10 @@ export default {
   documented exception to the project's general no-`v-model` rule, which
   applies only to custom in-project components, not to `furo-vue` library
   components. `FuroDrawer` also supports `v-model:activeSnapPoint`.
+- Pass the bound state into `parcel` as well (`open`, and `activeSnapPoint`
+  with its `v-model`). Each component reads its state from `parcel` and only
+  emits through `v-model`, so a value bound through `v-model` alone never
+  opens the overlay when the context sets it.
 - None of the three follow the form-control (`parcel.value`) contract — they
   are visibility/overlay components, not inputs.
 - `FuroAlertDialog` is not a generic modal: it has no `update:open`-driven

@@ -88,6 +88,7 @@ export default {
   <FuroTabs
     v-model:value="context.activeTabValue"
     :parcel="{
+      value: context.activeTabValue,
       tabs: [
         { value: 'overview', label: 'Overview' },
         { value: 'settings', label: 'Settings' },
@@ -132,6 +133,9 @@ Navigation-menu-only mode (router-driven, no panels):
 - Use `parcel` + `v-model:value` for the active tab — this is the documented
   exception to the project's general no-`v-model` rule, which applies only to
   custom in-project components, not to `furo-vue` library components.
+- Pass the bound value into `parcel.value` as well. The tabs read the active
+  tab from `parcel` and only emit through `v-model`, so a tab the context
+  selects through `v-model` alone stays unselected.
 - Never import the underlying headless primitive (`reka-ui`'s tabs
   components) — only the public `FuroTabs` export.
 - Keep tab-change side effects (e.g. lazy-loading a panel's data, router

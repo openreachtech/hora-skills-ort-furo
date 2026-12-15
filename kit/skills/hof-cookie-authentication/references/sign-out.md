@@ -1,11 +1,41 @@
 # Sign-out
 
-Sign-out revokes the server session **before** dropping the in-memory token, so a failed revoke never orphans a live server session behind a cleared client. `SessionRevoker` (a plain class) owns the mechanism; a UI control calls it.
+Sign-out revokes the server session **before** dropping the in-memory token, and drops it only once the server has answered that it signed out, so a failed revoke never orphans a live server session behind a cleared client. `SessionRevoker` (a plain class) owns the mechanism; a UI control calls it.
 
 ```js
-async revokeSession () {
-  await this.sendSignOut()       // signOut mutation — server revokes the series and clears the cookie
-  this.sessionClerk.clearToken() // then drop the in-memory access token
+async revokeSession ({ isRefused = false } = {}) {
+  const capsule = await this.sendSignOut() // signOut mutation — server revokes the series and clears the cookie
+
+  if (!isRefused && !this.confirmsSignOut({ capsule })) {
+    return {
+      signedOut: false, // the token stays, so the user can try again
+      capsule,
+    }
+  }
+
+  this.sessionClerk.clearToken()
+
+  return {
+    signedOut: true,
+    capsule,
+  }
+}
+
+confirmsSignOut ({ capsule }) {
+  if (capsule.hasError()) {
+    return false
+  }
+
+  return capsule.isSignedOut === true // a proxy's JSON 502 parses without an error, and says nothing
+}
+
+async sendSignOut () {
+  const payload = this.buildSignOutPayload()
+
+  return this.signOutLauncherFactory.create()
+    .launchRequest({
+      payload,
+    })
 }
 
 buildSignOutPayload () {
@@ -18,6 +48,10 @@ buildSignOutPayload () {
 }
 ```
 
+**Read the answer before the token is cleared.** The furo launcher resolves a capsule for a request that never reached the server, a timeout or a lost connection included, so awaiting `sendSignOut()` says nothing about the session. Clearing the token on such a capsule leaves the refresh cookie live while the page reads as signed out, and the next reload signs the user back in. Only `isSignedOut: true` confirms it. The backend answers a missing or unmatched cookie with success as well ([[hor-cookie-authentication]]), so a sign-out never needs a refusal code to count as done.
+
+**A refused session drops the token whatever the sign-out answers.** The request runner passes `isRefused: true` once the backend has refused the renewal ([request-healing](./request-healing.md)). The session is already gone on the server, so the sign-out only clears the cookie, and a token kept after a lost answer would let the gateway pass a page whose every request fails.
+
 The signOut launcher class is injected as `signOutLauncherFactory` (defaults to the signOut client, [auth-clients](./auth-clients.md)), the same way and for the same reason as the renew launcher ([renew](./renew.md)). Its static `createPayload()` builds the payload, and its `create()` builds the launcher.
 
 ## UI trigger
@@ -25,9 +59,17 @@ The signOut launcher class is injected as `signOutLauncherFactory` (defaults to 
 A sign-out control (for example in `layouts/default`) calls `revokeSession()` then redirects — the redirect is the caller's, not the revoker's:
 
 ```js
-await sessionRevoker.revokeSession()
+const signOut = await sessionRevoker.revokeSession()
+
+if (!signOut.signedOut) {
+  this.signOutErrorCodeRef.value = signOut.capsule.getErrorMessage()
+    ?? signOut.capsule.Ctor.networkErrorCode // an answer without isSignedOut carries no code
+  return
+}
 
 await navigateTo(ROUTE_PATH.SIGN_IN)
 ```
+
+When the sign-out is not confirmed, the control stays where it is and shows the capsule's code through the error dictionary ([[hof-error-handling]]), which says that the sign-out did not go through and can be tried again. The session is still live on both ends, so the page keeps working.
 
 Build the control and its context with [[hof-furo-context-patterns]]; keep the logic off the template ([[hof-prohibits]]).
