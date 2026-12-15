@@ -56,7 +56,7 @@ async recoverUnauthenticatedRequest ({ launchRequest, capsule, sentAtSequence })
 
   if (renewal.failure === SessionRenewer.FAILURE.REFUSED) {
     if (this.sessionRenewer.claimRefusalRevocation()) {
-      await this.sessionRevoker.revokeSession() // once per refused renewal
+      await this.sessionRevoker.revokeSession({ isRefused: true }) // once per refused renewal
     }
 
     return capsule
