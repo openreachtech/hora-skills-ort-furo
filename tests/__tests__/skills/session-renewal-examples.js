@@ -121,6 +121,10 @@ class FakeCapsule {
   isRefreshTokenReused () {
     return this.getErrorMessage() === 'reused-code'
   }
+
+  isRefreshTokenRotationConflict () {
+    return this.getErrorMessage() === 'conflict-code'
+  }
 }
 
 /**
@@ -151,6 +155,7 @@ function buildFixture ({
     accessToken: { value: heldToken },
     renewingPromise: { value: null },
     settledRenewal: { value: null },
+    revokedSequence: { value: null },
   }
   const sessionClerk = {
     saveToken: ({ token }) => {
@@ -193,6 +198,63 @@ function buildFixture ({
     runner,
     renewLaunches,
   }
+}
+
+/**
+ * Build a revoker over a held token and one sign-out answer.
+ *
+ * @param {{
+ *   signOutCapsule: FakeCapsule
+ * }} params - Parameters.
+ * @returns {*} Fixture.
+ */
+function buildRevokerFixture ({
+  signOutCapsule,
+}) {
+  const SessionRevoker = buildClass({
+    fileName: 'sign-out.md',
+    scope: {},
+  })
+
+  const sessionStore = {
+    accessToken: { value: 'held-token' },
+  }
+  const sessionClerk = {
+    clearToken: () => {
+      sessionStore.accessToken.value = null
+    },
+  }
+  const signOutLauncherFactory = {
+    createPayload: () => ({}),
+    create: () => ({
+      launchRequest: async () => signOutCapsule,
+    }),
+  }
+
+  const sessionRevoker = new SessionRevoker({
+    sessionClerk,
+    signOutLauncherFactory,
+  })
+
+  return {
+    sessionStore,
+    sessionRevoker,
+  }
+}
+
+/**
+ * Hold a request's answer until the test releases it.
+ *
+ * @returns {*} Deferred answer.
+ */
+function deferAnswer () {
+  const deferred = {}
+
+  deferred.promise = new Promise(resolve => {
+    deferred.resolve = resolve
+  })
+
+  return deferred
 }
 
 describe('Session renewal examples of /hof-cookie-authentication', () => {
@@ -306,6 +368,167 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
           failure: 'unavailable',
           errorCode: 'conflict-code',
         })
+    })
+  })
+
+  describe('a rotation conflict', () => {
+    test('is not followed by a renewal for a request sent after it settled', async () => {
+      const {
+        runner,
+        renewLaunches,
+      } = buildFixture({
+        renewCapsules: [
+          FakeCapsule.asError({
+            code: 'conflict-code',
+          }),
+          FakeCapsule.asAnswer({
+            renewedAccessToken: 'second-token',
+          }),
+        ],
+      })
+
+      await runner.runRequest({
+        launchRequest: async () => FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+      })
+      const laterCapsule = await runner.runRequest({
+        launchRequest: async () => FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+      })
+
+      expect(renewLaunches)
+        .toHaveLength(1)
+      expect(laterCapsule.getErrorMessage())
+        .toBe('conflict-code')
+    })
+
+    test('leaves a renewal of the gateway free to run', async () => {
+      const {
+        sessionRenewer,
+        renewLaunches,
+      } = buildFixture({
+        renewCapsules: [
+          FakeCapsule.asError({
+            code: 'conflict-code',
+          }),
+          FakeCapsule.asAnswer({
+            renewedAccessToken: 'second-token',
+          }),
+        ],
+      })
+
+      await sessionRenewer.renewSession({
+        sentAtSequence: 0,
+      })
+      const renewal = await sessionRenewer.renewSession()
+
+      expect(renewLaunches)
+        .toHaveLength(2)
+      expect(renewal.accessToken)
+        .toBe('second-token')
+    })
+  })
+
+  describe('a refused renewal', () => {
+    test('revokes the session once for every request that shared it', async () => {
+      const {
+        runner,
+        sessionRevoker,
+      } = buildFixture({
+        renewCapsules: [
+          FakeCapsule.asError({
+            code: 'unauthenticated-code',
+          }),
+        ],
+      })
+
+      const firstAnswer = deferAnswer()
+      const secondAnswer = deferAnswer()
+      const lateAnswer = deferAnswer()
+      const requests = [
+        runner.runRequest({
+          launchRequest: () => firstAnswer.promise,
+        }),
+        runner.runRequest({
+          launchRequest: () => secondAnswer.promise,
+        }),
+        runner.runRequest({
+          launchRequest: () => lateAnswer.promise,
+        }),
+      ]
+
+      firstAnswer.resolve(FakeCapsule.asError({
+        code: 'unauthenticated-code',
+      }))
+      secondAnswer.resolve(FakeCapsule.asError({
+        code: 'unauthenticated-code',
+      }))
+      await requests[0]
+      lateAnswer.resolve(FakeCapsule.asError({
+        code: 'unauthenticated-code',
+      }))
+      await Promise.all(requests)
+
+      expect(sessionRevoker.revokeSession)
+        .toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('a sign-out', () => {
+    test('keeps the token when the request never reached the server', async () => {
+      const {
+        sessionStore,
+        sessionRevoker,
+      } = buildRevokerFixture({
+        signOutCapsule: FakeCapsule.asError({
+          code: '192.X000.001',
+        }),
+      })
+
+      const signOut = await sessionRevoker.revokeSession()
+
+      expect(signOut.signedOut)
+        .toBe(false)
+      expect(signOut.capsule.getErrorMessage())
+        .toBe('192.X000.001')
+      expect(sessionStore.accessToken.value)
+        .toBe('held-token')
+    })
+
+    test('drops the token once the server revoked the session', async () => {
+      const {
+        sessionStore,
+        sessionRevoker,
+      } = buildRevokerFixture({
+        signOutCapsule: FakeCapsule.asAnswer(),
+      })
+
+      const signOut = await sessionRevoker.revokeSession()
+
+      expect(signOut.signedOut)
+        .toBe(true)
+      expect(sessionStore.accessToken.value)
+        .toBeNull()
+    })
+
+    test('drops the token when the server answers that no session stands', async () => {
+      const {
+        sessionStore,
+        sessionRevoker,
+      } = buildRevokerFixture({
+        signOutCapsule: FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+      })
+
+      const signOut = await sessionRevoker.revokeSession()
+
+      expect(signOut.signedOut)
+        .toBe(true)
+      expect(sessionStore.accessToken.value)
+        .toBeNull()
     })
   })
 })
