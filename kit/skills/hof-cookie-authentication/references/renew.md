@@ -40,6 +40,9 @@ async renewSession ({ sentAtSequence = null } = {}) {
       failure: renewal.failure,
       errorCode: renewal.errorCode,
       holdsRenewals: renewal.holdsRenewals,
+      heldToken: renewal.holdsRenewals
+        ? this.sessionClerk.retrieveToken() // the token the conflict found
+        : null,
     }
 
     return renewal
@@ -53,8 +56,13 @@ answersFromSettledRenewal ({ settledRenewal, sentAtSequence }) {
     return false // the gateway renews afresh
   }
 
-  return settledRenewal.holdsRenewals
+  return this.holdsRenewals({ settledRenewal })
     || settledRenewal.sequence > sentAtSequence
+}
+
+holdsRenewals ({ settledRenewal }) {
+  return settledRenewal.holdsRenewals
+    && settledRenewal.heldToken === this.sessionClerk.retrieveToken() // a new sign-in releases it
 }
 
 get settledSequence () {
@@ -243,7 +251,7 @@ resolveFailure ({ capsule }) {
 The backend raises `RefreshTokenRotationConflict` when the presented cookie was live as it read it, but another request spent or revoked it before the rotation ([[hor-cookie-authentication]]). Nothing is revoked and the cookie is left alone. It is no refusal, so `resolveFailure()` lets it fall through to `UNAVAILABLE`.
 
 - **Never resend the renewal on its own, at once or after a delay, and never sign out on it.** The code says nothing about whether the winner's next cookie has reached this browser. A resend that still carries the cookie both requests presented reads a spent row, and the backend answers it as reuse and revokes the series for every tab, the winner's included.
-- **Hold every renewal a request asks for until the page reloads.** Nothing tells the tab when the winner's `Set-Cookie` has landed, and a page that polls or sends one request after another would otherwise renew right after the conflict, with the cookie it just presented. The settled conflict carries `holdsRenewals`, and `renewSession()` answers every later request from it, so each one hands the screen the conflict's code. A reload empties the store, and its gateway renews afresh. A sign-out clears the token and, with it, the renewal the store remembers ([session-state](./session-state.md)), so a new sign-in in the same tab starts without the hold.
+- **Hold every renewal a request asks for until the page reloads.** Nothing tells the tab when the winner's `Set-Cookie` has landed, and a page that polls or sends one request after another would otherwise renew right after the conflict, with the cookie it just presented. The settled conflict carries `holdsRenewals`, and `renewSession()` answers every later request from it, so each one hands the screen the conflict's code. A reload empties the store, and its gateway renews afresh. A sign-in in the same tab replaces the token the conflict found, and that releases the hold. The store keeps the rest of the settled renewal, so a request of the previous session still answered late reads its outcome instead of renewing for the new one.
 - **The next renewal comes from that reload**, under the renewal lock, and presents whatever cookie the browser holds by then:
 
 | The browser holds | The next renewal ends in |
