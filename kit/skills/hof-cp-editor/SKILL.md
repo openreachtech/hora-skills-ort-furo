@@ -70,7 +70,7 @@ this skill was written.
 | --- | --- | --- |
 | `toolbar-start` | `{ command, editor }` | Custom controls prepended to the toolbar. |
 | `toolbar-end` | `{ command, editor }` | Custom controls appended to the toolbar. |
-| `attachments` | `{ attachedFiles, remove, isEditable }` | Render the attachment UI. `remove` is `({ index }) => void`. |
+| `attachments` | `{ attachedFiles, remove, isEditable }` | Render the attachment UI. `remove` is `({ index }) => void`, but `furo-vue` 2.1.2 passes it unbound and it throws, so remove a file through a Context method that updates the bound list. |
 | `footer` | — | Content rendered below the editor (e.g. submit row). |
 
 ## Fallthrough attributes
@@ -99,6 +99,7 @@ export default {
   <FuroEditor
     v-model:value="context.formReactive.bodyHtml"
     :parcel="{
+      value: context.formReactive.bodyHtml,
       placeholder: 'Write a reply...',
       mention: { searchMentions: context.searchMentionCandidates },
       image: { uploadImage: context.uploadEditorImage },
@@ -115,8 +116,20 @@ With attachments and a footer submit row:
   <FuroEditor
     v-model:value="context.formReactive.bodyHtml"
     v-model:attachedFiles="context.formReactive.attachedFiles"
-    :parcel="{ placeholder: 'Write a comment...' }"
+    :parcel="{
+      value: context.formReactive.bodyHtml,
+      attachedFiles: context.formReactive.attachedFiles,
+      placeholder: 'Write a comment...',
+    }"
   >
+    <template #attachments="{ attachedFiles, isEditable }">
+      <AttachedFileList
+        :files="attachedFiles"
+        :removable="isEditable"
+        @remove="context.onRemoveAttachedFile({ index: $event.index })"
+      />
+    </template>
+
     <template #footer>
       <FuroButton
         @click="context.onSubmitComment()"
@@ -134,6 +147,10 @@ With attachments and a footer submit row:
   attachments are used) — this is the one documented exception to the
   project's general no-`v-model` rule, which applies only to custom
   in-project components, not to `furo-vue` library components.
+- Pass each bound value into `parcel` as well (`value`, and `attachedFiles`
+  where attachments are used). The editor reads its content from `parcel`
+  and only emits through `v-model`, so a draft bound through `v-model` alone
+  opens empty.
 - Never import the underlying headless primitive — only the public
   `FuroEditor` export.
 - Keep mention search, image upload, and commit/validation logic in the

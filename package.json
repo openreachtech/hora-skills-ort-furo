@@ -1,6 +1,6 @@
 {
   "name": "@openreachtech/hora-skills-ort-furo",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Distributes the furo frontend skills used to develop with Hora Kit.",
   "type": "module",
   "files": [
@@ -54,7 +54,7 @@
   },
   "peerDependencies": {
     "@openreachtech/hora-ecosystem": ">=0.2.0 <1.0.0",
-    "@openreachtech/hora-skills-protocols": ">=1.0.0 <2.0.0"
+    "@openreachtech/hora-skills-protocols": ">=1.1.0 <2.0.0"
   },
   "overrides": {
     "@humanfs/node": "^0.16.8",

@@ -20,6 +20,15 @@ The in-memory token is lost on reload, so renewing here re-establishes the sessi
 
 ## The middleware
 
+**It replaces the boilerplate's `middleware/000.gateway.global.js`, in that file.** The boilerplate's
+gateway lets a navigation through only when `AccessTokenClerk.create().existsToken()` finds a token
+in local storage, and this skill writes none there. Nuxt runs every global middleware, so an app that
+keeps that file beside this one sends a signed-in user to the sign-in page on every guarded
+navigation. Overwrite that gateway file with the middleware below rather than adding a second one,
+whatever number it carries (an app laid out as /hof-nuxt describes names it `001.gateway.global.js`),
+and keep it ahead of every global middleware that reads the session. Search the app for any other
+`AccessTokenClerk` call left behind.
+
 ```js
 export default defineNuxtRouteMiddleware(async to => {
   if (isPublicRoute({ routeTo: to })) {

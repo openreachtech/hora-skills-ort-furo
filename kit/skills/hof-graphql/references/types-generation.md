@@ -22,6 +22,7 @@ Notes:
 
 - **`--out types/graphql-schema.d.ts`** is the standard Frontend output path.
 - It emits the whole `declare global { namespace schema.graphql { … } }` file — scalars/enums first, then interfaces — dropping the root `Query`/`Mutation`/ `Subscription` types (those are expressed as operation clients, see [operation anatomy](operations-anatomy.md)).
+- A nullable field is typed `T | null`, because the API answers it with `null`. An input field keeps `?` as well, since a caller may leave it out (`sort?: SortInput | null`), and an output field does not (`displayName: string | null`). A nullable list element is `T | null` inside its `Array`.
 - Scalars map through a built-in table (`BigNumber`/`DateTime` → `string`, `Upload` → `File`, `DateOnly` → `string // YYYY-MM-DD`); unknown custom scalars fall back to `unknown` and should be reviewed.
 - Unlike the clients generator, this script has **no `--force` flag** — it always rewrites the single output file
   entirely. Because the file is fully generated, keep the per-operation `RequestVariables`/`ResponseContent` typedefs

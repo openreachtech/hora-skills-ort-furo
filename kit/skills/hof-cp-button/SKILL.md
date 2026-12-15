@@ -40,10 +40,10 @@ this skill was written.
 | --- | --- | --- | --- |
 | `variant` | `FuroButtonVariant` | `'default'` | Visual style preset. Six variants exist: default, secondary, destructive, outline, ghost, link. |
 | `size` | `FuroButtonSize` | `'default'` | Size preset. Four sizes exist: default, sm, lg, and a square icon size. |
-| `disabled` | `boolean` | `false` | Disables interaction; also respects a fallthrough `disabled` attribute. With `asChild`, it is bound on the child. |
-| `loading` | `boolean` | `false` | Shows the loading slot and blocks the click emit. |
-| `asChild` | `boolean` | `false` | Merge props and behavior onto a single child element, `disabled` and `type` included. |
-| `type` | `'button' \| 'submit' \| 'reset'` | `'button'` | Native button type. With `asChild`, it is bound on the child. |
+| `disabled` | `boolean` | `false` | Disables interaction; also respects a fallthrough `disabled` attribute. With `asChild`, it is bound on a `<button>` child only. |
+| `loading` | `boolean` | `false` | Shows the loading slot, blocks the click emit, and sets native `disabled` on a native button root or a `<button>` slot child, which drops its focus. See [`loading`: a busy button drops focus](#loading-a-busy-button-drops-focus). |
+| `asChild` | `boolean` | `false` | Merge props and behavior onto a single child element; `disabled` and `type` only onto a `<button>` child. |
+| `type` | `'button' \| 'submit' \| 'reset'` | `'button'` | Native button type. With `asChild`, it is bound on a `<button>` child only. |
 
 ## Events
 
@@ -104,16 +104,51 @@ With `asChild` composition onto an anchor:
 
 ## `asChild`: the attribute contract
 
-The slot child is rendered as the element itself and receives `disabled`,
-`type`, `aria-disabled`, `aria-busy`, `class` and every other fallthrough
-attribute.
+The slot child is rendered as the element itself and receives `aria-disabled`,
+`aria-busy`, `class` and every other fallthrough attribute. `disabled` and
+`type` reach it only when the child is itself a `<button>`. Any other element
+(`<a>`, `RouterLink`, `NuxtLink`) never gets them, from the parcel or as a
+fallthrough attribute, because it has no such attributes.
 
-## `asChild`: a disabled child stays active
+## `asChild`: a blocked child
 
-While `disabled` or `loading` is true, `FuroButton` withholds its `click` emit
-and nothing else. The child keeps its tab stop and its default action, so a
-"disabled" `<a href>`, `RouterLink` or `NuxtLink` still navigates. Render a
-link that must not navigate without its `href` or `to`.
+While `disabled` or `loading` is true, `FuroButton` blocks the child too:
+
+- A click is cancelled in the capture phase, before the child's own
+  listeners, so an `<a href>` does not navigate and no `click` is emitted.
+- Enter and Space are cancelled on keydown.
+- The child leaves the tab order with `tabindex="-1"`, and a fallthrough
+  `tabindex` is withheld. A `<button>` child also gets native `disabled`.
+
+A child that writes its own `tabindex` or `disabled` in its markup keeps it.
+A middle-click or "open in new tab" fires no `click`, so a blocked link still
+opens that way. Render a link that must not be followed without its `href` or
+`to`.
+
+## `loading`: a busy button drops focus
+
+While `loading` is true, `FuroButton` sets native `disabled` on a native
+`<button>` root, and on a `<button>` slot child, exactly as it does for
+`disabled`. A disabled button cannot hold focus, so a button that turns busy
+while it has focus, such as the submit button the user just pressed, drops
+focus to the page body: the focus ring disappears, a screen reader loses its
+place, and a browser that does not keep the navigation starting point sends
+the next Tab back to the top. Any other `asChild` child gets `tabindex="-1"`
+without `disabled`, which takes it out of the tab order and leaves focus where
+it is.
+
+To keep focus on a busy button, leave `loading` and `disabled` false on it and
+hold the busy state in the Context. That gives up the loading overlay and the
+built-in block, so the page carries both itself:
+
+- The Context method the click forwards to returns at once while the action
+  runs, because `FuroButton` no longer blocks the emit. A form submitted with
+  Enter reaches the same guard through its own submit handler.
+- Pass `aria-busy` as an attribute, `:aria-busy="context.isSaving() ? 'true' : undefined"`,
+  and let the label say the button is busy. Fallthrough attributes land on the
+  root after the ones `FuroButton` derives from the parcel.
+
+Keep `loading` for a button that does not have focus when it turns busy.
 
 ## Appearance
 
@@ -133,7 +168,8 @@ library's two border tiers. The loading spinner stops under
   Submitter, navigate) in the page/component Context as a named method
   (e.g. `onClickDelete`); the template should only forward `$event` to it.
 - With `parcel.asChild`, pass an element, or a component that binds `$attrs` on
-  its root. Never rely on `disabled` to stop an `asChild` link from navigating.
+  its root. Never rely on `disabled` alone to keep an `asChild` link from being
+  followed: a middle-click still opens it.
 - Pass only the `parcel` keys this skill lists. A component reads the keys it
   names and ignores the rest, so a mistyped key changes nothing and reports
   nothing, so check a key against the manifest rather than trusting silence.
