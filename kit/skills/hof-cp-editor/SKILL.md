@@ -70,7 +70,7 @@ this skill was written.
 | --- | --- | --- |
 | `toolbar-start` | `{ command, editor }` | Custom controls prepended to the toolbar. |
 | `toolbar-end` | `{ command, editor }` | Custom controls appended to the toolbar. |
-| `attachments` | `{ attachedFiles, remove, isEditable }` | Render the attachment UI. `remove` is `({ index }) => void`. |
+| `attachments` | `{ attachedFiles, remove, isEditable }` | Render the attachment UI. `remove` is `({ index }) => void`, but `furo-vue` 2.1.2 passes it unbound and it throws, so remove a file through a Context method that updates the bound list. |
 | `footer` | — | Content rendered below the editor (e.g. submit row). |
 
 ## Fallthrough attributes
@@ -122,11 +122,11 @@ With attachments and a footer submit row:
       placeholder: 'Write a comment...',
     }"
   >
-    <template #attachments="{ attachedFiles, remove, isEditable }">
+    <template #attachments="{ attachedFiles, isEditable }">
       <AttachedFileList
         :files="attachedFiles"
         :removable="isEditable"
-        @remove="remove({ index: $event.index })"
+        @remove="context.onRemoveAttachedFile({ index: $event.index })"
       />
     </template>
 
