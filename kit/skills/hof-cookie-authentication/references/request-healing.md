@@ -90,6 +90,8 @@ buildUnavailableCapsule ({ capsule, renewal }) {
 
 **Revoke only a refused session.** An unavailable renewal carries no verdict on the refresh cookie, so revoking could sign out a session that renews once the backend answers again ([renew](./renew.md#refused-or-unavailable)). The runner returns a capsule of the same operation that carries the renewal's error code in place of `Unauthenticated`, so the screen says why the request could not go through, a rotation conflict or a server that could not be reached, through the same dictionary as any other error ([[hof-error-handling]]). A request sent later that finds its token expired renews again, unless the renewal ended in a rotation conflict, which holds every renewal a request asks for until the page reloads ([renew](./renew.md#a-rotation-another-request-won)).
 
+**Read the rebuilt capsule by its code.** It keeps the `responseParcel` of the request that was answered `Unauthenticated`, and furo's own checks, `hasTimeoutError()` and `hasNetworkError()` among them, read that parcel rather than the code. A renewal that timed out therefore hands the screen a capsule whose `hasTimeoutError()` is `false` and whose `getErrorMessage()` is `192.X000.003`. Branch on `getErrorMessage()` through the error dictionary ([[hof-error-handling]]), never on the parcel checks.
+
 The retry is a second call of the same thunk, so it is bounded to one — the runner never loops. It takes a thunk, not a launcher, so it is launcher-agnostic and unit-testable with a fake.
 
 ## The composable
