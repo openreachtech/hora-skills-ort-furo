@@ -79,6 +79,26 @@ A renewal resolves the new access token with `failure: null`, or `accessToken: n
 
 **One renewal answers every request sent before it settled.** A request that went out before a renewal and finds its token expired only after the renewal settled passes `sentAtSequence`, the `settledSequence` it read before it went out, and receives the settled outcome instead of renewing again. Without it, two requests of one page that both find the token expired, one answered after the other's renewal settled, renew twice, and after a rotation conflict the second renewal may present the spent cookie, which the backend answers as reuse. The gateway passes nothing, so the renewal of a reload runs afresh.
 
+## One sign-out per refused renewal
+
+The request runner revokes a refused session, and every request that shared the refusal reaches that branch together. The store keeps the sequence of the renewal whose session was revoked, so the first request claims the sign-out and the rest return at once.
+
+```js
+claimRefusalRevocation () {
+  const sequence = this.settledSequence
+
+  if (this.sessionStore.revokedSequence.value === sequence) {
+    return false // another request already signs this refusal out
+  }
+
+  this.sessionStore.revokedSequence.value = sequence
+
+  return true
+}
+```
+
+The claim reads and writes in one synchronous step, so two requests resumed from the same renewal cannot both win it.
+
 ## One renewal at a time across the tabs
 
 That promise deduplicates inside one tab only. Every tab of the origin holds a store of its own, while all of them share the one refresh cookie, which the backend rotates on every renewal ([[hor-cookie-authentication]]). Two tabs renewing at once present the same cookie, and the slower one presents a token already retired.

@@ -3,7 +3,7 @@
 Every request carries the access token and self-heals on an auth failure. Three pieces:
 
 - `SessionRequestAuthorizer` — attaches the in-memory token to the request as a header.
-- `SessionRequestRunner` — the decision: renew + retry on `Unauthenticated`, revoke on `RefreshTokenReused`.
+- `SessionRequestRunner` — the decision: renew + retry on `Unauthenticated`, revoke on `RefreshTokenReused` or a refused renewal.
 - `useAppGraphqlClient` — the thin Nuxt-context bridge wrapping furo's `useGraphqlClient` ([[hof-graphql]]).
 
 ## Attach the token per request
@@ -55,7 +55,10 @@ async recoverUnauthenticatedRequest ({ launchRequest, capsule, sentAtSequence })
   const renewal = await this.sessionRenewer.renewSession({ sentAtSequence }) // deduped ([renew](./renew.md))
 
   if (renewal.failure === SessionRenewer.FAILURE.REFUSED) {
-    await this.sessionRevoker.revokeSession()
+    if (this.sessionRenewer.claimRefusalRevocation()) {
+      await this.sessionRevoker.revokeSession() // once per refused renewal
+    }
+
     return capsule
   }
 
@@ -82,6 +85,8 @@ buildUnavailableCapsule ({ capsule, renewal }) {
   })
 }
 ```
+
+**Revoke a refused session once.** Every request that shared the refused renewal, or was answered from it, reaches this branch, and only the first to claim the renewal's sequence sends the sign-out ([renew](./renew.md#one-sign-out-per-refused-renewal)).
 
 **Revoke only a refused session.** An unavailable renewal carries no verdict on the refresh cookie, so revoking could sign out a session that renews once the backend answers again ([renew](./renew.md#refused-or-unavailable)). The runner returns a capsule of the same operation that carries the renewal's error code in place of `Unauthenticated`, so the screen says why the request could not go through, a rotation conflict or a server that could not be reached, through the same dictionary as any other error ([[hof-error-handling]]). A request sent later that finds its token expired renews again, unless the renewal ended in a rotation conflict, which holds every renewal a request asks for until the page reloads ([renew](./renew.md#a-rotation-another-request-won)).
 
