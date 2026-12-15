@@ -63,11 +63,13 @@ class FakeCapsule {
     payload = null,
     result = null,
     renewedAccessToken = null,
+    signedOutAnswer = null,
   } = {}) {
     this.responseParcel = responseParcel
     this.payload = payload
     this.result = result
     this.renewedAccessToken = renewedAccessToken
+    this.signedOutAnswer = signedOutAnswer
   }
 
   static create (params) {
@@ -90,10 +92,12 @@ class FakeCapsule {
 
   static asAnswer ({
     renewedAccessToken = null,
+    signedOutAnswer = null,
   } = {}) {
     return this.create({
       result: {},
       renewedAccessToken,
+      signedOutAnswer,
     })
   }
 
@@ -103,6 +107,10 @@ class FakeCapsule {
 
   get accessToken () {
     return this.renewedAccessToken
+  }
+
+  get isSignedOut () {
+    return this.signedOutAnswer
   }
 
   hasError () {
@@ -367,6 +375,7 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
           accessToken: null,
           failure: 'unavailable',
           errorCode: 'conflict-code',
+          holdsRenewals: true,
         })
     })
   })
@@ -471,8 +480,10 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
       }))
       await Promise.all(requests)
 
-      expect(sessionRevoker.revokeSession)
-        .toHaveBeenCalledTimes(1)
+      expect(sessionRevoker.revokeSession.mock.calls)
+        .toEqual([
+          [{ isRefused: true }],
+        ])
     })
   })
 
@@ -502,7 +513,9 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
         sessionStore,
         sessionRevoker,
       } = buildRevokerFixture({
-        signOutCapsule: FakeCapsule.asAnswer(),
+        signOutCapsule: FakeCapsule.asAnswer({
+          signedOutAnswer: true,
+        }),
       })
 
       const signOut = await sessionRevoker.revokeSession()
@@ -513,17 +526,35 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
         .toBeNull()
     })
 
-    test('drops the token when the server answers that no session stands', async () => {
+    test('keeps the token on an answer that does not say signed out', async () => {
+      const {
+        sessionStore,
+        sessionRevoker,
+      } = buildRevokerFixture({
+        signOutCapsule: FakeCapsule.asAnswer(),
+      })
+
+      const signOut = await sessionRevoker.revokeSession()
+
+      expect(signOut.signedOut)
+        .toBe(false)
+      expect(sessionStore.accessToken.value)
+        .toBe('held-token')
+    })
+
+    test('drops the token of a refused session even when the request never reached the server', async () => {
       const {
         sessionStore,
         sessionRevoker,
       } = buildRevokerFixture({
         signOutCapsule: FakeCapsule.asError({
-          code: 'unauthenticated-code',
+          code: '192.X000.003',
         }),
       })
 
-      const signOut = await sessionRevoker.revokeSession()
+      const signOut = await sessionRevoker.revokeSession({
+        isRefused: true,
+      })
 
       expect(signOut.signedOut)
         .toBe(true)
