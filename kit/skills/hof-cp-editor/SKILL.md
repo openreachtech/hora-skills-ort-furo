@@ -122,6 +122,14 @@ With attachments and a footer submit row:
       placeholder: 'Write a comment...',
     }"
   >
+    <template #attachments="{ attachedFiles, remove, isEditable }">
+      <AttachedFileList
+        :files="attachedFiles"
+        :removable="isEditable"
+        @remove="remove({ index: $event.index })"
+      />
+    </template>
+
     <template #footer>
       <FuroButton
         @click="context.onSubmitComment()"
