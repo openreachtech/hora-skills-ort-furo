@@ -23,7 +23,7 @@ isUnauthenticated () {
 
   return errorCode === ERROR_CODE_HASH.Unauthenticated102X000001
 }
-// isRefreshTokenReused() mirrors this against ERROR_CODE_HASH.RefreshTokenReused205M003001
+// isRefreshTokenReused() and isRefreshTokenRotationConflict() mirror this against their codes
 ```
 
-`isUnauthenticated()` and `isRefreshTokenReused()` drive the request runner ([request-healing](./request-healing.md)): `isUnauthenticated()` → renew and retry, `isRefreshTokenReused()` → revoke. A rotation conflict is neither, so the renewal resolves unavailable and the session is kept ([renew](./renew.md#a-rotation-another-request-won)). The request runner hands its code to the screen, so give `ERROR_CODE_HASH.RefreshTokenRotationConflict204M003001` a locale path that says the request could not go through for now and can be tried again ([[hof-error-handling]]). The codes must match the backend's ([[hor-cookie-authentication]]). For general error-to-message mapping in the UI, see [[hof-error-handling]].
+`isUnauthenticated()` and `isRefreshTokenReused()` drive the request runner ([request-healing](./request-healing.md)): `isUnauthenticated()` → renew and retry, `isRefreshTokenReused()` → revoke. A rotation conflict is neither, so the renewal resolves unavailable and the session is kept, and `isRefreshTokenRotationConflict()` makes the renewer hold the renewals that requests ask for until a reload ([renew](./renew.md#a-rotation-another-request-won)). The request runner hands its code to the screen, so give `ERROR_CODE_HASH.RefreshTokenRotationConflict204M003001` a locale path that says the request could not go through for now and that reloading the page tries again ([[hof-error-handling]]). The codes must match the backend's ([[hor-cookie-authentication]]). For general error-to-message mapping in the UI, see [[hof-error-handling]].
