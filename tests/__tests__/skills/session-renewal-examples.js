@@ -413,6 +413,39 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
         .toBe('conflict-code')
     })
 
+    test('stops holding renewals once a new sign-in replaces the token', async () => {
+      const {
+        sessionStore,
+        runner,
+        renewLaunches,
+      } = buildFixture({
+        heldToken: 'first-token',
+        renewCapsules: [
+          FakeCapsule.asError({
+            code: 'conflict-code',
+          }),
+          FakeCapsule.asAnswer({
+            renewedAccessToken: 'renewed-token',
+          }),
+        ],
+      })
+
+      await runner.runRequest({
+        launchRequest: async () => FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+      })
+      sessionStore.accessToken.value = 'signed-in-token'
+      await runner.runRequest({
+        launchRequest: async () => FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+      })
+
+      expect(renewLaunches)
+        .toHaveLength(2)
+    })
+
     test('leaves a renewal of the gateway free to run', async () => {
       const {
         sessionRenewer,
@@ -484,6 +517,44 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
         .toEqual([
           [{ isRefused: true }],
         ])
+    })
+  })
+
+  describe('a request of a refused session answered after a new sign-in', () => {
+    test('is not renewed for the new session', async () => {
+      const {
+        sessionStore,
+        runner,
+        renewLaunches,
+      } = buildFixture({
+        renewCapsules: [
+          FakeCapsule.asError({
+            code: 'unauthenticated-code',
+          }),
+          FakeCapsule.asAnswer({
+            renewedAccessToken: 'renewed-token',
+          }),
+        ],
+      })
+
+      const lateAnswer = deferAnswer()
+      const lateRequest = runner.runRequest({
+        launchRequest: () => lateAnswer.promise,
+      })
+
+      await runner.runRequest({
+        launchRequest: async () => FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+      })
+      sessionStore.accessToken.value = 'signed-in-token'
+      lateAnswer.resolve(FakeCapsule.asError({
+        code: 'unauthenticated-code',
+      }))
+      await lateRequest
+
+      expect(renewLaunches)
+        .toHaveLength(1)
     })
   })
 
