@@ -96,23 +96,45 @@ The retry is a second call of the same thunk, so it is bounded to one — the ru
 
 ## The composable
 
-`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each `invokeRequest*` through the runner, attaching the token inside the thunk:
+`useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each sender through the runner, attaching the token inside the thunk:
 
 ```js
-const launchRequest = async () => {
-  const authenticatedRequestArguments = sessionAuthorizer.buildAuthenticatedRequestArguments({ requestArguments })
+const runHealedRequest = async ({ sendRequest, requestArguments = {} }) => {
+  const launchRequest = async () => {
+    const authenticatedRequestArguments = sessionAuthorizer.buildAuthenticatedRequestArguments({ requestArguments })
 
-  await invokeRequest(authenticatedRequestArguments) // furo's sender
+    await sendRequest(authenticatedRequestArguments) // a sender of furo's that resolves once the capsule is stored
 
-  return client.capsuleRef.value
+    return client.capsuleRef.value
+  }
+
+  const capsule = await runner.runRequest({ launchRequest })
+
+  client.capsuleRef.value = capsule // the screen reads what the runner settled on
+
+  return capsule
 }
 
-const capsule = await runner.runRequest({ launchRequest })
-
-client.capsuleRef.value = capsule // the screen reads what the runner settled on
-
-return capsule
+return {
+  capsuleRef: client.capsuleRef,
+  invokeRequestOnEvent: requestArguments => runHealedRequest({
+    sendRequest: client.invokeRequestOnEvent,
+    requestArguments,
+  }),
+  invokeRequestOnMounted: requestArguments => {
+    onMounted(() => runHealedRequest({
+      sendRequest: client.invokeRequestOnEvent, // the mounted sender returns before its request runs
+      requestArguments,
+    }))
+  },
+  invokeRequestWithFormValueHash: requestArguments => runHealedRequest({
+    sendRequest: client.invokeRequestWithFormValueHash,
+    requestArguments,
+  }),
+}
 ```
+
+**Heal a request sent on mount inside the mounted callback.** furo's `invokeRequestOnMounted()` registers an `onMounted` callback and returns at once, so a thunk that awaited it would read the pending capsule before the query ran, and a query answered `Unauthenticated` on mount would never renew. The composable registers its own callback and sends through `invokeRequestOnEvent()`, which resolves once the capsule is stored, so the runner reads the answer. Call `useAppGraphqlClient()` in `setup()`, where `onMounted()` can register.
 
 The runner's capsule replaces the one furo stored, so a screen that reads `capsuleRef` shows the renewal's error rather than `Unauthenticated`. A launcher's `afterRequest` hook still sees each launch's own capsule, so read an error the runner may replace from `capsuleRef` once the request settles.
 
