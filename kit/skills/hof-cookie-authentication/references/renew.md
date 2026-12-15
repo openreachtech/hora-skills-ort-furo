@@ -69,6 +69,7 @@ reuseSettledRenewal ({ settledRenewal }) {
       : this.sessionClerk.retrieveToken(),
     failure: settledRenewal.failure,
     errorCode: settledRenewal.errorCode,
+    holdsRenewals: settledRenewal.holdsRenewals,
   }
 }
 ```
@@ -242,7 +243,7 @@ resolveFailure ({ capsule }) {
 The backend raises `RefreshTokenRotationConflict` when the presented cookie was live as it read it, but another request spent or revoked it before the rotation ([[hor-cookie-authentication]]). Nothing is revoked and the cookie is left alone. It is no refusal, so `resolveFailure()` lets it fall through to `UNAVAILABLE`.
 
 - **Never resend the renewal on its own, at once or after a delay, and never sign out on it.** The code says nothing about whether the winner's next cookie has reached this browser. A resend that still carries the cookie both requests presented reads a spent row, and the backend answers it as reuse and revokes the series for every tab, the winner's included.
-- **Hold every renewal a request asks for until the page reloads.** Nothing tells the tab when the winner's `Set-Cookie` has landed, and a page that polls or sends one request after another would otherwise renew right after the conflict, with the cookie it just presented. The settled conflict carries `holdsRenewals`, and `renewSession()` answers every later request from it, so each one hands the screen the conflict's code. A reload empties the store, and its gateway renews afresh.
+- **Hold every renewal a request asks for until the page reloads.** Nothing tells the tab when the winner's `Set-Cookie` has landed, and a page that polls or sends one request after another would otherwise renew right after the conflict, with the cookie it just presented. The settled conflict carries `holdsRenewals`, and `renewSession()` answers every later request from it, so each one hands the screen the conflict's code. A reload empties the store, and its gateway renews afresh. A sign-out clears the token and, with it, the renewal the store remembers ([session-state](./session-state.md)), so a new sign-in in the same tab starts without the hold.
 - **The next renewal comes from that reload**, under the renewal lock, and presents whatever cookie the browser holds by then:
 
 | The browser holds | The next renewal ends in |

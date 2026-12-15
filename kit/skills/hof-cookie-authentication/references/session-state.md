@@ -21,7 +21,7 @@ const sessionClerk = SessionStoreClerk.create({ sessionStore })
 
 sessionClerk.saveToken({ token }) // an empty token clears instead of storing
 sessionClerk.retrieveToken()      // string | null
-sessionClerk.clearToken()
+sessionClerk.clearToken()         // also forgets settledRenewal and revokedSequence: the session ended
 sessionClerk.existsToken()        // boolean
 ```
 
