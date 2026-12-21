@@ -272,9 +272,14 @@ function deferAnswer () {
 /**
  * Build a renewer and a revoker over one store, each answer held until released.
  *
+ * @param {{
+ *   renewalLocks?: * | null
+ * }} [params] - Parameters.
  * @returns {*} Fixture.
  */
-function buildSignOutRaceFixture () {
+function buildSignOutRaceFixture ({
+  renewalLocks = null,
+} = {}) {
   const SessionRenewer = buildClass({
     fileName: 'renew.md',
     scope: {},
@@ -313,7 +318,7 @@ function buildSignOutRaceFixture () {
         launchRequest: () => renewAnswer.promise,
       }),
     },
-    renewalLocks: null,
+    renewalLocks,
   })
   const sessionRevoker = new SessionRevoker({
     sessionStore,
@@ -784,6 +789,74 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
       }))
       await renewing
 
+      expect(sessionStore.accessToken.value)
+        .toBeNull()
+    })
+  })
+
+  describe('a renewal of the signed-out session answered after a new sign-in', () => {
+    test('is not read as a refusal of the new session', async () => {
+      const {
+        sessionStore,
+        sessionRenewer,
+        sessionRevoker,
+        renewAnswer,
+        signOutAnswer,
+      } = buildSignOutRaceFixture()
+
+      const signingOut = sessionRevoker.revokeSession()
+      await Promise.resolve()
+      const renewing = sessionRenewer.renewSession()
+
+      signOutAnswer.resolve(FakeCapsule.asAnswer({
+        signedOutAnswer: true,
+      }))
+      await signingOut
+      sessionStore.accessToken.value = 'new-session-token'
+      renewAnswer.resolve(FakeCapsule.asError({
+        code: 'unauthenticated-code',
+      }))
+      const renewal = await renewing
+
+      expect(renewal.failure)
+        .toBe('unavailable')
+      expect(sessionStore.accessToken.value)
+        .toBe('new-session-token')
+    })
+  })
+
+  describe('a renewal queued on the lock across a sign-out', () => {
+    test('leaves no token once the lock lets it run', async () => {
+      const lockGate = deferAnswer()
+      const {
+        sessionStore,
+        sessionRenewer,
+        sessionRevoker,
+        renewAnswer,
+        signOutAnswer,
+      } = buildSignOutRaceFixture({
+        renewalLocks: {
+          request: (name, runUnderLock) => lockGate.promise
+            .then(runUnderLock),
+        },
+      })
+
+      const signingOut = sessionRevoker.revokeSession()
+      await Promise.resolve()
+      const renewing = sessionRenewer.renewSession()
+
+      signOutAnswer.resolve(FakeCapsule.asAnswer({
+        signedOutAnswer: true,
+      }))
+      await signingOut
+      lockGate.resolve()
+      renewAnswer.resolve(FakeCapsule.asAnswer({
+        renewedAccessToken: 'late-token',
+      }))
+      const renewal = await renewing
+
+      expect(renewal.failure)
+        .toBe('unavailable')
       expect(sessionStore.accessToken.value)
         .toBeNull()
     })
