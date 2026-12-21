@@ -172,6 +172,7 @@ The abort reaches `renewToken()` as a capsule, never as a rejection. The launche
 
 ```js
 async renewToken () {
+  const signOutSequence = this.sessionStore.signOutSequence.value // read before the request goes out
   const payload = this.buildRenewPayload()
 
   const capsule = await this.renewLauncherFactory.create()
@@ -202,6 +203,15 @@ async renewToken () {
     }
   }
 
+  if (this.sessionStore.signOutSequence.value !== signOutSequence) {
+    return {
+      accessToken: null,
+      failure: this.Ctor.FAILURE.UNAVAILABLE, // a sign-out began while it was in flight
+      errorCode: capsule.Ctor.networkErrorCode,
+      holdsRenewals: false,
+    }
+  }
+
   this.sessionClerk.saveToken({
     token: accessToken,
   })
@@ -221,6 +231,15 @@ async renewToken () {
 - **A timed-out renewal counts as an unavailable one.** The backend never answered about the cookie, so the gateway shows the error page instead of the sign-in form ([gateway](./gateway.md)), and the request runner keeps the session ([request-healing](./request-healing.md)). Keep the timeout well above a normal renewal, so only a request that has truly stalled reaches it.
 - **The timer starts in the fetcher, after the request and its body are built**, which is also after the launcher's `beforeRequest` hook. For XHR it still covers reading that body back out of the request, which `XMLHttpFetcher` does before it sends. It stops once the whole response body has arrived or the request has failed. `0`, the furo default, waits without limit.
 - **It needs `@openreachtech/furo` 2.0.0 or later**, which the boilerplate carries from release 3.2.1 (`@openreachtech/furo-nuxt` 3). The furo 1.x launcher has no timeout and ignores the getter, so on an older boilerplate a stalled renewal still holds the lock for as long as it hangs.
+
+## A renewal answered during a sign-out
+
+A sign-out that begins while a renewal is in flight must not see that renewal's token land after it. Without a check, the sign-out clears the token, the renewal answers a moment later and saves its own, and a route guard that checks for a token lets the signed-out user back in.
+
+- **The sign-out waits for a renewal already in flight** before it sends ([sign-out](./sign-out.md)). That renewal saves its token first, and the sign-out clears it.
+- **The sign-out counts itself in `sessionStore.signOutSequence` as it clears the token**, and only then. A sign-out the server did not confirm keeps the token, so it counts nothing.
+- **A renewal reads `signOutSequence` before its request goes out**, and saves its token only while the sequence is unchanged. One sent while the sign-out was in flight and answered after it cleared the token drops its token and resolves as unavailable, so the request runner keeps what is left rather than revoking a second time.
+- **The check covers this tab only.** A renewal in another tab still runs under the renewal lock, and that tab clears its own token once its next request finds the session revoked.
 
 ## Refused or unavailable
 

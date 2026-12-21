@@ -164,6 +164,7 @@ function buildFixture ({
     renewingPromise: { value: null },
     settledRenewal: { value: null },
     revokedSequence: { value: null },
+    signOutSequence: { value: 0 },
   }
   const sessionClerk = {
     saveToken: ({ token }) => {
@@ -226,6 +227,8 @@ function buildRevokerFixture ({
 
   const sessionStore = {
     accessToken: { value: 'held-token' },
+    renewingPromise: { value: null },
+    signOutSequence: { value: 0 },
   }
   const sessionClerk = {
     clearToken: () => {
@@ -240,6 +243,7 @@ function buildRevokerFixture ({
   }
 
   const sessionRevoker = new SessionRevoker({
+    sessionStore,
     sessionClerk,
     signOutLauncherFactory,
   })
@@ -347,8 +351,7 @@ function buildHealingComposable ({
   const markdown = readFileSync(fileURLToPath(new URL(`${referencesPath}request-healing.md`, import.meta.url)), 'utf8')
   const [composableSource] = [...markdown.matchAll(/^```js\n([\s\S]*?)^```/gmu)]
     .map(([, block]) => block)
-    .filter(block => block.trimStart()
-      .startsWith('const runHealedRequest'))
+    .filter(block => block.includes('const runHealedRequest'))
 
   const buildComposable = vm.runInNewContext(`(function (client, sessionAuthorizer, runner, onMounted, ref) {
     ${composableSource}
