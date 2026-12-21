@@ -1,6 +1,6 @@
 {
   "name": "@openreachtech/hora-skills-ort-furo",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "Distributes the furo frontend skills used to develop with Hora Kit.",
   "type": "module",
   "files": [
