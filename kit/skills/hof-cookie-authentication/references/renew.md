@@ -22,7 +22,9 @@ async renewSession ({ sentAtSequence = null } = {}) {
     return runningPromise // join the in-flight renew, no second round-trip
   }
 
-  const renewingPromise = this.renewAcrossTabs()
+  const signOutSequence = this.sessionStore.signOutSequence.value // read before it queues on the lock
+
+  const renewingPromise = this.renewAcrossTabs({ signOutSequence })
     .catch(() => ({
       accessToken: null,
       failure: this.Ctor.FAILURE.UNAVAILABLE, // a lock request the browser refused, for one
@@ -128,14 +130,14 @@ static resolveRenewalLocks () {
     ?? null
 }
 
-async renewAcrossTabs () {
+async renewAcrossTabs ({ signOutSequence }) {
   if (this.renewalLocks === null) {
-    return this.renewToken() // no Web Locks API: deduplicated inside the tab only
+    return this.renewToken({ signOutSequence }) // no Web Locks API: deduplicated inside the tab only
   }
 
   return this.renewalLocks.request(
     this.Ctor.LOCK_NAME,
-    () => this.renewToken() // held until this settles, a rejection included
+    () => this.renewToken({ signOutSequence }) // held until this settles, a rejection included
   )
 }
 ```
@@ -171,13 +173,22 @@ static get timeoutMilliseconds () {
 The abort reaches `renewToken()` as a capsule, never as a rejection. The launcher resolves a capsule whose `hasTimeoutError()` is true and whose `getErrorMessage()` returns `192.X000.003`. `renewToken()` stores a token only from a capsule without an error, so a timed-out renewal resolves a failure, the lock callback settles, and the next tab takes the lock.
 
 ```js
-async renewToken () {
+async renewToken ({ signOutSequence = this.sessionStore.signOutSequence.value } = {}) {
   const payload = this.buildRenewPayload()
 
   const capsule = await this.renewLauncherFactory.create()
     .launchRequest({
       payload,
     })
+
+  if (this.sessionStore.signOutSequence.value !== signOutSequence) {
+    return {
+      accessToken: null,
+      failure: this.Ctor.FAILURE.UNAVAILABLE, // a sign-out cleared the token while it waited: an answer of the old session
+      errorCode: capsule.Ctor.networkErrorCode,
+      holdsRenewals: false,
+    }
+  }
 
   if (capsule.hasError()) {
     return {
@@ -221,6 +232,15 @@ async renewToken () {
 - **A timed-out renewal counts as an unavailable one.** The backend never answered about the cookie, so the gateway shows the error page instead of the sign-in form ([gateway](./gateway.md)), and the request runner keeps the session ([request-healing](./request-healing.md)). Keep the timeout well above a normal renewal, so only a request that has truly stalled reaches it.
 - **The timer starts in the fetcher, after the request and its body are built**, which is also after the launcher's `beforeRequest` hook. For XHR it still covers reading that body back out of the request, which `XMLHttpFetcher` does before it sends. It stops once the whole response body has arrived or the request has failed. `0`, the furo default, waits without limit.
 - **It needs `@openreachtech/furo` 2.0.0 or later**, which the boilerplate carries from release 3.2.1 (`@openreachtech/furo-nuxt` 3). The furo 1.x launcher has no timeout and ignores the getter, so on an older boilerplate a stalled renewal still holds the lock for as long as it hangs.
+
+## A renewal answered during a sign-out
+
+A sign-out that begins while a renewal is in flight must not see that renewal's token land after it. Without a check, the sign-out clears the token, the renewal answers a moment later and saves its own, and a route guard that checks for a token lets the signed-out user back in.
+
+- **The sign-out waits for a renewal already in flight** before it sends ([sign-out](./sign-out.md)). That renewal saves its token first, and the sign-out clears it.
+- **The sign-out counts itself in `sessionStore.signOutSequence` as it clears the token**, and only then. A sign-out the server did not confirm keeps the token, so it counts nothing.
+- **A renewal reads `signOutSequence` before it queues on the lock**, and once it is answered, reads it again before anything else. A changed sequence means a sign-out cleared the token while the renewal waited, so the answer belongs to the old session: a token is dropped, and a refusal is not read as one. Either way the renewal resolves as unavailable, so the request runner neither retries the old request with a new sign-in's token nor revokes the new session.
+- **The check covers this tab only.** A renewal in another tab still runs under the renewal lock, and that tab clears its own token once its next request finds the session revoked.
 
 ## Refused or unavailable
 
