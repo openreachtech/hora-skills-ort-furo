@@ -22,7 +22,9 @@ async renewSession ({ sentAtSequence = null } = {}) {
     return runningPromise // join the in-flight renew, no second round-trip
   }
 
-  const renewingPromise = this.renewAcrossTabs()
+  const signOutSequence = this.sessionStore.signOutSequence.value // read before it queues on the lock
+
+  const renewingPromise = this.renewAcrossTabs({ signOutSequence })
     .catch(() => ({
       accessToken: null,
       failure: this.Ctor.FAILURE.UNAVAILABLE, // a lock request the browser refused, for one
@@ -128,14 +130,14 @@ static resolveRenewalLocks () {
     ?? null
 }
 
-async renewAcrossTabs () {
+async renewAcrossTabs ({ signOutSequence }) {
   if (this.renewalLocks === null) {
-    return this.renewToken() // no Web Locks API: deduplicated inside the tab only
+    return this.renewToken({ signOutSequence }) // no Web Locks API: deduplicated inside the tab only
   }
 
   return this.renewalLocks.request(
     this.Ctor.LOCK_NAME,
-    () => this.renewToken() // held until this settles, a rejection included
+    () => this.renewToken({ signOutSequence }) // held until this settles, a rejection included
   )
 }
 ```
@@ -171,14 +173,22 @@ static get timeoutMilliseconds () {
 The abort reaches `renewToken()` as a capsule, never as a rejection. The launcher resolves a capsule whose `hasTimeoutError()` is true and whose `getErrorMessage()` returns `192.X000.003`. `renewToken()` stores a token only from a capsule without an error, so a timed-out renewal resolves a failure, the lock callback settles, and the next tab takes the lock.
 
 ```js
-async renewToken () {
-  const signOutSequence = this.sessionStore.signOutSequence.value // read before the request goes out
+async renewToken ({ signOutSequence = this.sessionStore.signOutSequence.value } = {}) {
   const payload = this.buildRenewPayload()
 
   const capsule = await this.renewLauncherFactory.create()
     .launchRequest({
       payload,
     })
+
+  if (this.sessionStore.signOutSequence.value !== signOutSequence) {
+    return {
+      accessToken: null,
+      failure: this.Ctor.FAILURE.UNAVAILABLE, // a sign-out cleared the token while it waited: an answer of the old session
+      errorCode: capsule.Ctor.networkErrorCode,
+      holdsRenewals: false,
+    }
+  }
 
   if (capsule.hasError()) {
     return {
@@ -198,15 +208,6 @@ async renewToken () {
     return {
       accessToken: null,
       failure: this.Ctor.FAILURE.UNAVAILABLE, // no token and no refusal code: a proxy's JSON 502, for one
-      errorCode: capsule.Ctor.networkErrorCode,
-      holdsRenewals: false,
-    }
-  }
-
-  if (this.sessionStore.signOutSequence.value !== signOutSequence) {
-    return {
-      accessToken: null,
-      failure: this.Ctor.FAILURE.UNAVAILABLE, // a sign-out began while it was in flight
       errorCode: capsule.Ctor.networkErrorCode,
       holdsRenewals: false,
     }
@@ -238,7 +239,7 @@ A sign-out that begins while a renewal is in flight must not see that renewal's 
 
 - **The sign-out waits for a renewal already in flight** before it sends ([sign-out](./sign-out.md)). That renewal saves its token first, and the sign-out clears it.
 - **The sign-out counts itself in `sessionStore.signOutSequence` as it clears the token**, and only then. A sign-out the server did not confirm keeps the token, so it counts nothing.
-- **A renewal reads `signOutSequence` before its request goes out**, and saves its token only while the sequence is unchanged. One sent while the sign-out was in flight and answered after it cleared the token drops its token and resolves as unavailable, so the request runner keeps what is left rather than revoking a second time.
+- **A renewal reads `signOutSequence` before it queues on the lock**, and once it is answered, reads it again before anything else. A changed sequence means a sign-out cleared the token while the renewal waited, so the answer belongs to the old session: a token is dropped, and a refusal is not read as one. Either way the renewal resolves as unavailable, so the request runner neither retries the old request with a new sign-in's token nor revokes the new session.
 - **The check covers this tab only.** A renewal in another tab still runs under the renewal lock, and that tab clears its own token once its next request finds the session revoked.
 
 ## Refused or unavailable
