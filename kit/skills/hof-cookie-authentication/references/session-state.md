@@ -1,6 +1,6 @@
 # Session state
 
-The access token lives **in memory**, in a Nuxt `useState` store — never `localStorage` or `sessionStorage`. `useSessionStore` holds it (plus the in-flight renew promise used to deduplicate refreshes, the outcome of the last renewal without the token it issued, and the sequence of the last renewal whose refusal was signed out); `SessionStoreClerk` is the single gate that reads / writes / clears it.
+The access token lives **in memory**, in a Nuxt `useState` store — never `localStorage` or `sessionStorage`. `useSessionStore` holds it (plus the in-flight renew promise used to deduplicate refreshes, the outcome of the last renewal without the token it issued, the sequence of the last renewal whose refusal was signed out, and a count of the sign-outs begun); `SessionStoreClerk` is the single gate that reads / writes / clears it.
 
 ```js
 // app/session/useSessionStore.js — a composable, so Nuxt-context only
@@ -10,6 +10,7 @@ export function useSessionStore () {
     renewingPromise: useState('session:renewingPromise', () => null), // transient, for dedupe
     settledRenewal: useState('session:settledRenewal', () => null), // the last renewal's outcome, no fresh token
     revokedSequence: useState('session:revokedSequence', () => null), // one sign-out per refused renewal
+    signOutSequence: useState('session:signOutSequence', () => 0), // a renewal answered after a sign-out drops its token
   }
 }
 ```

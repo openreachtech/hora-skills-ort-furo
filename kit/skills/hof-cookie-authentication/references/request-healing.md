@@ -99,6 +99,8 @@ The retry is a second call of the same thunk, so it is bounded to one — the ru
 `useAppGraphqlClient(Launcher)` (in `composables/`) builds the chain from the store, wraps `useGraphqlClient({ Launcher })`, and routes each sender through the runner, attaching the token inside the thunk:
 
 ```js
+const capsuleRef = ref(client.capsuleRef.value) // the screen's own, set only to a settled capsule
+
 const runHealedRequest = async ({ sendRequest, requestArguments = {} }) => {
   const launchRequest = async () => {
     const authenticatedRequestArguments = sessionAuthorizer.buildAuthenticatedRequestArguments({ requestArguments })
@@ -110,13 +112,13 @@ const runHealedRequest = async ({ sendRequest, requestArguments = {} }) => {
 
   const capsule = await runner.runRequest({ launchRequest })
 
-  client.capsuleRef.value = capsule // the screen reads what the runner settled on
+  capsuleRef.value = capsule // the screen reads what the runner settled on
 
   return capsule
 }
 
 return {
-  capsuleRef: client.capsuleRef,
+  capsuleRef,
   invokeRequestOnEvent: requestArguments => runHealedRequest({
     sendRequest: client.invokeRequestOnEvent,
     requestArguments,
@@ -136,6 +138,6 @@ return {
 
 **Heal a request sent on mount inside the mounted callback.** furo's `invokeRequestOnMounted()` registers an `onMounted` callback and returns at once, so a thunk that awaited it would read the pending capsule before the query ran, and a query answered `Unauthenticated` on mount would never renew. The composable registers its own callback and sends through `invokeRequestOnEvent()`, which resolves once the capsule is stored, so the runner reads the answer. Call `useAppGraphqlClient()` in `setup()`, where `onMounted()` can register.
 
-The runner's capsule replaces the one furo stored, so a screen that reads `capsuleRef` shows the renewal's error rather than `Unauthenticated`. A launcher's `afterRequest` hook still sees each launch's own capsule, so read an error the runner may replace from `capsuleRef` once the request settles.
+**Return a `capsuleRef` of the composable's own.** furo stores the capsule of every launch in `client.capsuleRef`, the refused one included, so a screen bound to furo's ref shows `Unauthenticated` for as long as the renewal and the retry take. The composable's ref changes only to the capsule the runner settles on, so the screen moves from the pending capsule to the answer, or to the renewal's error, and never shows the refused attempt. A launcher's `afterRequest` hook still sees each launch's own capsule, so read an error the runner may replace from `capsuleRef` once the request settles.
 
 Why an outer wrapper and not the base launcher: overriding `BaseAppGraphqlLauncher` — which every launcher, including the renew one, extends — would form an ES-module cycle. Nothing extends the runner, so it imports the session classes freely.

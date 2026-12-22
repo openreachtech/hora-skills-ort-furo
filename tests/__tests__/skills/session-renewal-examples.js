@@ -164,6 +164,7 @@ function buildFixture ({
     renewingPromise: { value: null },
     settledRenewal: { value: null },
     revokedSequence: { value: null },
+    signOutSequence: { value: 0 },
   }
   const sessionClerk = {
     saveToken: ({ token }) => {
@@ -226,6 +227,8 @@ function buildRevokerFixture ({
 
   const sessionStore = {
     accessToken: { value: 'held-token' },
+    renewingPromise: { value: null },
+    signOutSequence: { value: 0 },
   }
   const sessionClerk = {
     clearToken: () => {
@@ -240,6 +243,7 @@ function buildRevokerFixture ({
   }
 
   const sessionRevoker = new SessionRevoker({
+    sessionStore,
     sessionClerk,
     signOutLauncherFactory,
   })
@@ -263,6 +267,110 @@ function deferAnswer () {
   })
 
   return deferred
+}
+
+/**
+ * Build a renewer and a revoker over one store, each answer held until released.
+ *
+ * @param {{
+ *   renewalLocks?: * | null
+ * }} [params] - Parameters.
+ * @returns {*} Fixture.
+ */
+function buildSignOutRaceFixture ({
+  renewalLocks = null,
+} = {}) {
+  const SessionRenewer = buildClass({
+    fileName: 'renew.md',
+    scope: {},
+  })
+  const SessionRevoker = buildClass({
+    fileName: 'sign-out.md',
+    scope: {},
+  })
+
+  const sessionStore = {
+    accessToken: { value: 'held-token' },
+    renewingPromise: { value: null },
+    settledRenewal: { value: null },
+    revokedSequence: { value: null },
+    signOutSequence: { value: 0 },
+  }
+  const sessionClerk = {
+    saveToken: ({ token }) => {
+      sessionStore.accessToken.value = token ?? null
+    },
+    retrieveToken: () => sessionStore.accessToken.value,
+    clearToken: () => {
+      sessionStore.accessToken.value = null
+    },
+  }
+
+  const renewAnswer = deferAnswer()
+  const signOutAnswer = deferAnswer()
+
+  const sessionRenewer = new SessionRenewer({
+    sessionStore,
+    sessionClerk,
+    renewLauncherFactory: {
+      createPayload: () => ({}),
+      create: () => ({
+        launchRequest: () => renewAnswer.promise,
+      }),
+    },
+    renewalLocks,
+  })
+  const sessionRevoker = new SessionRevoker({
+    sessionStore,
+    sessionClerk,
+    signOutLauncherFactory: {
+      createPayload: () => ({}),
+      create: () => ({
+        launchRequest: () => signOutAnswer.promise,
+      }),
+    },
+  })
+
+  return {
+    sessionStore,
+    sessionRenewer,
+    sessionRevoker,
+    renewAnswer,
+    signOutAnswer,
+  }
+}
+
+/**
+ * Build the request-healing composable of the reference over the given fakes.
+ *
+ * @param {{
+ *   client: *
+ *   runner: *
+ * }} params - Parameters.
+ * @returns {*} What the composable returns.
+ */
+function buildHealingComposable ({
+  client,
+  runner,
+}) {
+  const markdown = readFileSync(fileURLToPath(new URL(`${referencesPath}request-healing.md`, import.meta.url)), 'utf8')
+  const [composableSource] = [...markdown.matchAll(/^```js\n([\s\S]*?)^```/gmu)]
+    .map(([, block]) => block)
+    .filter(block => block.includes('const runHealedRequest'))
+
+  const buildComposable = vm.runInNewContext(`(function (client, sessionAuthorizer, runner, onMounted, ref) {
+    ${composableSource}
+  })`, {})
+
+  return buildComposable(
+    client,
+    {
+      buildAuthenticatedRequestArguments: ({ requestArguments }) => requestArguments,
+    },
+    runner,
+    () => {},
+    value => ({ value })
+  )
 }
 
 describe('Session renewal examples of /hof-cookie-authentication', () => {
@@ -631,6 +739,175 @@ describe('Session renewal examples of /hof-cookie-authentication', () => {
         .toBe(true)
       expect(sessionStore.accessToken.value)
         .toBeNull()
+    })
+  })
+  describe('a renewal in flight during a sign-out', () => {
+    test('leaves no token when the renewal answers after the sign-out', async () => {
+      const {
+        sessionStore,
+        sessionRenewer,
+        sessionRevoker,
+        renewAnswer,
+        signOutAnswer,
+      } = buildSignOutRaceFixture()
+
+      const renewing = sessionRenewer.renewSession()
+      const signingOut = sessionRevoker.revokeSession()
+
+      signOutAnswer.resolve(FakeCapsule.asAnswer({
+        signedOutAnswer: true,
+      }))
+      await Promise.resolve()
+      renewAnswer.resolve(FakeCapsule.asAnswer({
+        renewedAccessToken: 'late-token',
+      }))
+      await Promise.all([renewing, signingOut])
+
+      expect(sessionStore.accessToken.value)
+        .toBeNull()
+    })
+
+    test('leaves no token when the renewal starts after the sign-out went out', async () => {
+      const {
+        sessionStore,
+        sessionRenewer,
+        sessionRevoker,
+        renewAnswer,
+        signOutAnswer,
+      } = buildSignOutRaceFixture()
+
+      const signingOut = sessionRevoker.revokeSession()
+      await Promise.resolve()
+      const renewing = sessionRenewer.renewSession()
+
+      signOutAnswer.resolve(FakeCapsule.asAnswer({
+        signedOutAnswer: true,
+      }))
+      await signingOut
+      renewAnswer.resolve(FakeCapsule.asAnswer({
+        renewedAccessToken: 'late-token',
+      }))
+      await renewing
+
+      expect(sessionStore.accessToken.value)
+        .toBeNull()
+    })
+  })
+
+  describe('a renewal of the signed-out session answered after a new sign-in', () => {
+    test('is not read as a refusal of the new session', async () => {
+      const {
+        sessionStore,
+        sessionRenewer,
+        sessionRevoker,
+        renewAnswer,
+        signOutAnswer,
+      } = buildSignOutRaceFixture()
+
+      const signingOut = sessionRevoker.revokeSession()
+      await Promise.resolve()
+      const renewing = sessionRenewer.renewSession()
+
+      signOutAnswer.resolve(FakeCapsule.asAnswer({
+        signedOutAnswer: true,
+      }))
+      await signingOut
+      sessionStore.accessToken.value = 'new-session-token'
+      renewAnswer.resolve(FakeCapsule.asError({
+        code: 'unauthenticated-code',
+      }))
+      const renewal = await renewing
+
+      expect(renewal.failure)
+        .toBe('unavailable')
+      expect(sessionStore.accessToken.value)
+        .toBe('new-session-token')
+    })
+  })
+
+  describe('a renewal queued on the lock across a sign-out', () => {
+    test('leaves no token once the lock lets it run', async () => {
+      const lockGate = deferAnswer()
+      const {
+        sessionStore,
+        sessionRenewer,
+        sessionRevoker,
+        renewAnswer,
+        signOutAnswer,
+      } = buildSignOutRaceFixture({
+        renewalLocks: {
+          request: (name, runUnderLock) => lockGate.promise
+            .then(runUnderLock),
+        },
+      })
+
+      const signingOut = sessionRevoker.revokeSession()
+      await Promise.resolve()
+      const renewing = sessionRenewer.renewSession()
+
+      signOutAnswer.resolve(FakeCapsule.asAnswer({
+        signedOutAnswer: true,
+      }))
+      await signingOut
+      lockGate.resolve()
+      renewAnswer.resolve(FakeCapsule.asAnswer({
+        renewedAccessToken: 'late-token',
+      }))
+      const renewal = await renewing
+
+      expect(renewal.failure)
+        .toBe('unavailable')
+      expect(sessionStore.accessToken.value)
+        .toBeNull()
+    })
+  })
+
+  describe('the request-healing composable', () => {
+    test('never shows the screen a refused attempt while it is retried', async () => {
+      const {
+        runner,
+      } = buildFixture({
+        heldToken: 'expired-token',
+        renewCapsules: [
+          FakeCapsule.asAnswer({
+            renewedAccessToken: 'renewed-token',
+          }),
+        ],
+      })
+      const answers = [
+        FakeCapsule.asError({
+          code: 'unauthenticated-code',
+        }),
+        FakeCapsule.asAnswer(),
+      ]
+      const client = {
+        capsuleRef: { value: null },
+        invokeRequestOnEvent: async () => {
+          client.capsuleRef.value = answers.shift()
+        },
+      }
+
+      const composable = buildHealingComposable({
+        client,
+        runner,
+      })
+
+      const shown = []
+      const holder = {
+        current: composable.capsuleRef.value,
+      }
+      Object.defineProperty(composable.capsuleRef, 'value', {
+        get: () => holder.current,
+        set: value => {
+          shown.push(value)
+          holder.current = value
+        },
+      })
+
+      await composable.invokeRequestOnEvent({})
+
+      expect(shown.map(capsule => capsule.getErrorMessage()))
+        .toEqual([null])
     })
   })
 })
